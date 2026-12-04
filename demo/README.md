@@ -7,3 +7,9 @@ Copy `demo/.env.example` to `demo/.env.local`. Use a public Reown project ID for
 The three examples use mainnet. The wallet examples deliver native USDC to the connected account. The Aave example supplies Base USDC to Aave V3 and credits the connected wallet as beneficiary. Live wallet actions require a supported route and network gas.
 
 Token addresses come from [Circle's USDC deployments](https://developers.circle.com/stablecoins/usdc-contract-addresses). The pool comes from the [Aave Base address book](https://github.com/bgd-labs/aave-address-book/blob/main/src/AaveV3Base.sol).
+
+The disconnected preview uses a public local-development address and has no signing provider. Connecting a wallet replaces that sample recipient with the connected account.
+
+For the Aave example, operators can set `VITE_AAVE_SUPPLY_GAS_LIMIT` to a measured positive integer gas limit for the configured Base USDC supply call. The widget uses this when pre-funding simulation is unavailable. Leave the value empty to use estimation. Re-measure after a pool or calldata change.
+
+The provider returns to `/onramp/complete` on the demo origin. Serve that path from `demo/dist/onramp/complete/index.html` before any single-page fallback. The included Vite development and preview servers handle this path on localhost as well.
