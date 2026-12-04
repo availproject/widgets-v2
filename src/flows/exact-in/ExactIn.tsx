@@ -84,7 +84,9 @@ function Form({
       }
     } catch (e) {
       if (!current.signal.aborted) {
-        setError(widgetError(e));
+        const message = widgetError(e);
+        setError(message);
+        props.onError?.(message);
         setOfferRoute(
           e instanceof DirectError && e.reason === "gas" && !props.config.destination?.call,
         );

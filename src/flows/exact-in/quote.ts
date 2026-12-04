@@ -24,6 +24,7 @@ export async function quoteExactIn(
     props.config,
     props.account,
     signal,
+    catalog.token.decimals,
   );
   const wanted = new Map(
     selected.map((s) => [assetId(s.chainId, s.token), BigInt(s.amount ?? "0")]),
