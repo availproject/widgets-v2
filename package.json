@@ -10,11 +10,13 @@
     "check:quality": "node scripts/check-quality.mjs",
     "typecheck": "tsc --noEmit",
     "build": "vite build && tsc -p tsconfig.build.json",
-    "test:package": "node scripts/test-package.mjs",
-    "verify:release": "pnpm typecheck && pnpm build && pnpm test:package",
+    "test:package": "pnpm check:quality && node scripts/test-package.mjs",
+    "verify:release": "pnpm check:starter-ui && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:package",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "vitest run",
+    "check:starter-ui": "node scripts/check-starter-ui.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
@@ -24,7 +26,8 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "typescript": "5.9.3",
-    "vite": "8.3.4"
+    "vite": "8.3.4",
+    "vitest": "4.1.12"
   },
   "description": "React deposit widgets for the Avail Nexus Intent API.",
   "repository": {
