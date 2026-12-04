@@ -1,7 +1,8 @@
-import { createObservations } from "../observability/events";
-import type { RequestMetric } from "../observability/requests";
-import { createExport, type Observation } from "../observability/sinks";
-import { type WidgetAction, widgetActions } from "./actions";
+import { createObservations } from "../observability/events.js";
+import type { RequestMetric } from "../observability/requests.js";
+import { createExport, type Observation } from "../observability/sinks.js";
+import { type WidgetAction, widgetActions } from "./actions.js";
+import { createWidgetLogger, type WidgetDiagnostics, type WidgetLogLevel } from "./logger.js";
 
 export interface TelemetryConfig {
   posthog?: { projectToken: string; host?: string };
@@ -16,7 +17,7 @@ export interface WidgetTransport {
   request?: (metric: RequestMetric) => void;
 }
 
-export function createTransport(config?: TelemetryConfig): WidgetTransport {
+function createCollectorTransport(config?: TelemetryConfig): WidgetTransport {
   if (!config || typeof window === "undefined" || !globalThis.crypto?.randomUUID) return () => {};
   const send = createExport(config, crypto.randomUUID());
   if (!send) return () => {};
@@ -44,7 +45,7 @@ export function createTransport(config?: TelemetryConfig): WidgetTransport {
     schedule();
   };
   const track: WidgetTransport = (action) => {
-    if (knownActions.has(action)) enqueue(observe(action));
+    enqueue(observe(action));
   };
   track.request = ({ operation, phase, result, durationMs }) => {
     enqueue([
@@ -60,4 +61,34 @@ export function createTransport(config?: TelemetryConfig): WidgetTransport {
     ]);
   };
   return track;
+}
+
+function actionLevel(action: WidgetAction): WidgetLogLevel {
+  if (action.endsWith(".failed")) return "error";
+  if (action === "wallet.rejected" || action === "quote.expired") return "warn";
+  if (
+    ["widget.opened", "wallet.connected", "intent.submitted", "deposit.confirmed"].includes(action)
+  )
+    return "info";
+  return "debug";
+}
+
+export function createTransport(
+  config?: TelemetryConfig,
+  diagnostics: WidgetDiagnostics = "off",
+): WidgetTransport {
+  const collect = createCollectorTransport(config);
+  const log = createWidgetLogger(diagnostics);
+  const dispatch: WidgetTransport = (action) => {
+    if (!knownActions.has(action)) return;
+    log(actionLevel(action), action);
+    collect(action);
+  };
+  if (collect.request || diagnostics !== "off" || import.meta.env?.DEV) {
+    dispatch.request = (metric) => {
+      if (metric.result === "failed") log("error", "request.failed");
+      collect.request?.(metric);
+    };
+  }
+  return dispatch;
 }
