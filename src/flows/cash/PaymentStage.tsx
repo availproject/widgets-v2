@@ -11,6 +11,7 @@ import type { Payment } from "./storage";
 
 export interface StageProps {
   payment: Payment;
+  landsAtWallet: boolean;
   session?: CashSession;
   error?: string;
   busy: boolean;
@@ -43,6 +44,7 @@ const failureText = {
 } as const;
 export function PaymentStage({
   payment,
+  landsAtWallet,
   session,
   error,
   busy,
@@ -71,7 +73,11 @@ export function PaymentStage({
       <Result
         status="success"
         links={receiptLink ? [receiptLink] : []}
-        message="Your wallet deposit was confirmed on the destination chain."
+        message={
+          landsAtWallet
+            ? "Your payment reached the destination wallet."
+            : "Your wallet deposit was confirmed on the destination chain."
+        }
         details={[{ label: "Transaction", value: depositHash }]}
         onDone={onDone}
       />
@@ -117,12 +123,16 @@ export function PaymentStage({
     },
     {
       id: "deposit",
-      label: "Deposit from your wallet",
+      label: landsAtWallet ? "Confirm delivery to your wallet" : "Deposit from your wallet",
       link: txLink(step?.hash),
       status: settled ? "active" : "pending",
       description:
         step?.label ??
-        (settled ? "Review the funded amount and confirm the deposit in your wallet." : undefined),
+        (settled
+          ? landsAtWallet
+            ? "Verify the payment receipt on the destination network."
+            : "Review the funded amount and confirm the deposit in your wallet."
+          : undefined),
     },
   ];
   return (
@@ -133,9 +143,12 @@ export function PaymentStage({
         {settled && (
           <dl className="nx-cash-summary">
             <div>
-              <dt>Received</dt>
+              <dt>{payment.receivedLabel ? "Received" : "Provider reports"}</dt>
               <dd>
-                {session?.transaction?.destinationAmount} {payment.asset.name}
+                {payment.receivedLabel ??
+                  [session?.transaction?.destinationAmount, payment.asset.name]
+                    .filter(Boolean)
+                    .join(" ")}
               </dd>
             </div>
             <div>
@@ -229,9 +242,11 @@ export function PaymentStage({
             <button type="button" className="nx-primary" disabled={busy} onClick={onDeposit}>
               {busy
                 ? "Checking your wallet…"
-                : preview || payment.deposit
-                  ? "Confirm deposit in wallet"
-                  : "Review wallet deposit"}
+                : landsAtWallet
+                  ? "Verify funding receipt"
+                  : preview || payment.deposit?.transactions.deposit
+                    ? "Confirm deposit in wallet"
+                    : "Review wallet deposit"}
             </button>
           )}
           {error && payment.sessionId && !settled && (
