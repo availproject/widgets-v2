@@ -94,17 +94,34 @@ export function delay(ms: number, signal?: AbortSignal) {
     signal?.addEventListener("abort", abort, { once: true });
   });
 }
-const busy = new WeakSet<WalletProvider>();
+const busyProviders = new WeakSet<WalletProvider>();
+const busyAccounts = new Set<string>();
+const busyMessage = "Finish the open wallet request before starting another deposit.";
+
 export async function withWalletLock<T>(
-  provider: WalletProvider,
+  { provider, account }: WalletContext,
   run: () => Promise<T>,
 ): Promise<T> {
-  if (busy.has(provider))
-    throw new Error("Finish the open wallet request before starting another deposit.");
-  busy.add(provider);
+  const key = account.toLowerCase();
+  if (busyProviders.has(provider) || busyAccounts.has(key)) throw new Error(busyMessage);
+  busyProviders.add(provider);
+  busyAccounts.add(key);
   try {
+    // Web Locks prevent simultaneous prompts across widget instances and same-origin tabs.
+    // An unavailable lock must reject immediately: queuing would replay an old confirmation.
+    if (typeof window !== "undefined" && navigator.locks) {
+      return await navigator.locks.request(
+        `nexus-widget.v3.wallet.${key}`,
+        { ifAvailable: true },
+        (lock) => {
+          if (!lock) throw new Error(busyMessage);
+          return run();
+        },
+      );
+    }
     return await run();
   } finally {
-    busy.delete(provider);
+    busyProviders.delete(provider);
+    busyAccounts.delete(key);
   }
 }

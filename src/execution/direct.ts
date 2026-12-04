@@ -203,7 +203,7 @@ export function directOperationId(options: DirectOptions) {
   );
 }
 export function executeDirect(options: DirectOptions & RecoveryOptions) {
-  return withWalletLock(options.provider, async () => {
+  return withWalletLock(options, async () => {
     const ledger = journal(directOperationId(options), options);
     const step = { kind: "deposit", label: "Confirm your deposit" } as const;
     // Receipt recovery must work even after the transfer has consumed the balance.
