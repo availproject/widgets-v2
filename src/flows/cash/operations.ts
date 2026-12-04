@@ -4,6 +4,7 @@ import {
   DirectError,
   type DirectOptions,
   executeDirect,
+  isNativeToken,
   preflightFunding,
   prepareDirect,
 } from "../../execution/direct";
@@ -151,7 +152,12 @@ export function paymentActions({
       const { amount } = delivery;
       const receivedLabel = `${formatUnits(amount, fundedAsset.decimals)} ${fundedAsset.name}`;
       if (saved.fundingHash !== delivery.hash) {
-        saved = { ...saved, fundingHash: delivery.hash, receivedLabel };
+        saved = {
+          ...saved,
+          fundingHash: delivery.hash,
+          receivedLabel,
+          directNativeReceipt: isNativeToken(fundedAsset.token),
+        };
         persist(saved);
         onAction("onramp.funded");
       }

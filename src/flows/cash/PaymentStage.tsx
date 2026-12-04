@@ -32,7 +32,7 @@ const progressText = {
   ACTION_REQUIRED: "Your provider needs more information. Reopen the payment to continue.",
   PROCESSING: "The provider is processing your payment.",
   SETTLING: "The provider is transferring the tokens to your wallet.",
-  SETTLED: "Your provider confirmed delivery to your wallet.",
+  SETTLED: "Your payment provider reported settlement.",
 } as const;
 const failureText = {
   FAILED:
@@ -115,7 +115,13 @@ export function PaymentStage({
     {
       id: "receive",
       label: "Receive tokens in your wallet",
-      status: settled ? "complete" : !state || paying ? "pending" : "active",
+      status: payment.fundingHash
+        ? "complete"
+        : settled && error
+          ? "error"
+          : !state || paying
+            ? "pending"
+            : "active",
       description:
         settled && session?.transaction?.destinationAmount
           ? `${session?.transaction?.destinationAmount} ${payment.asset.name}`
@@ -188,9 +194,34 @@ export function PaymentStage({
           </dl>
         )}
         {error && (
-          <p className="nx-feedback" role="alert">
-            {error}
-          </p>
+          <div className="nx-feedback" role="alert">
+            <p>{error}</p>
+            {settled && !payment.fundingHash && (
+              <dl className="nx-cash-summary">
+                <div>
+                  <dt>Payment reference</dt>
+                  <dd>{payment.sessionId}</dd>
+                </div>
+                {session?.transaction?.txHash && (
+                  <div>
+                    <dt>Funding transaction</dt>
+                    <dd>
+                      {explorerUrl && /^0x[0-9a-f]{64}$/i.test(session.transaction.txHash) ? (
+                        <ExternalLink
+                          link={{
+                            label: "View funding transaction",
+                            href: `${explorerUrl.replace(/\/+$/, "")}/tx/${session.transaction.txHash}`,
+                          }}
+                        />
+                      ) : (
+                        session.transaction.txHash
+                      )}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+          </div>
         )}
         <div className="nx-actions">
           {paying && !checkout && (
