@@ -41,10 +41,10 @@ export function Result({
         data-outcome={status}
         role={status === "failure" ? "alert" : "status"}
       >
+        <h2>{title ?? display.title}</h2>
         <span className="nx-result-mark">
           <Icon name={display.icon} size={26} />
         </span>
-        <h2>{title ?? display.title}</h2>
         <p>{message}</p>
       </div>
       {details.length > 0 && (

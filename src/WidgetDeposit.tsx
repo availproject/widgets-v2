@@ -177,23 +177,17 @@ export function WidgetDeposit({
       }}
     >
       {page === "home" ? (
-        <>
-          {changeToken && (
-            <button type="button" className="nx-text-button" onClick={changeToken}>
-              Change deposit token
-            </button>
-          )}
-          <Home
-            title={config.title}
-            cashEnabled={config.onramp?.enabled}
-            onWallet={() => choose("wallet")}
-            onCash={() => choose("cash")}
-            onHistory={() => {
-              onAction("history.opened");
-              setPage("history");
-            }}
-          />
-        </>
+        <Home
+          title={config.title}
+          cashEnabled={config.onramp?.enabled}
+          onWallet={() => choose("wallet")}
+          onCash={() => choose("cash")}
+          onChangeToken={changeToken}
+          onHistory={() => {
+            onAction("history.opened");
+            setPage("history");
+          }}
+        />
       ) : !api.client ||
         !wallet.provider ||
         !account ||
@@ -201,7 +195,7 @@ export function WidgetDeposit({
         (!Flow && page !== "wallet") ? (
         <section className="nx-panel">
           <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
-          <p role="status">
+          <p className="nx-muted" role="status">
             {api.error ??
               (wrongAccount
                 ? "Switch to the wallet account selected in the host app to continue."
@@ -211,11 +205,17 @@ export function WidgetDeposit({
                     ? "Connect your wallet to continue."
                     : "Connect a wallet in the host app to continue.")}
           </p>
-          {(error || wallet.error) && <p role="alert">{error || wallet.error}</p>}
+          {(error || wallet.error) && (
+            <p className="nx-feedback" role="alert">
+              {error || wallet.error}
+            </p>
+          )}
           {!api.error && !account && canConnect && (
-            <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
-              {connecting ? "Connecting…" : "Connect wallet"}
-            </button>
+            <div className="nx-actions">
+              <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
+                {connecting ? "Connecting…" : "Connect wallet"}
+              </button>
+            </div>
           )}
         </section>
       ) : (

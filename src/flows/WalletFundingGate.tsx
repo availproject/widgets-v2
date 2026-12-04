@@ -6,6 +6,7 @@ import { assertDepositDecimals } from "../compat/deposit-units";
 import { type DirectOptions, prepareDirect } from "../execution/direct";
 import type { WalletAsset } from "../execution/wallet-asset";
 import { BalanceFreshness } from "../ui/BalanceFreshness";
+import { DepositAmountInput } from "../ui/DepositAmountInput";
 import { ScreenHeader } from "../ui/Screen";
 import { DepositReview } from "./DepositReview";
 import { parseTokenAmount } from "./funding";
@@ -111,16 +112,14 @@ export default function WalletFundingGate({
         </p>
       )}
       {source && (
-        <label className="nx-wallet-amount">
-          Amount to deposit ({source.symbol})
-          <input
+        <div className="nx-direct-entry">
+          <DepositAmountInput
+            label={`Amount to deposit (${source.symbol})`}
             value={text}
-            onChange={(event) => setText(event.target.value)}
-            inputMode="decimal"
-            placeholder="0"
+            onChange={setText}
             disabled={preparing}
           />
-        </label>
+        </div>
       )}
       {source?.gasBalance === 0n && (
         <p role="alert">

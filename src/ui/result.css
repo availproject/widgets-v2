@@ -15,9 +15,31 @@
   color: var(--accent-text);
   background: var(--accent-tint);
 }
+.nx-outcome[data-outcome="success"] {
+  gap: 14px;
+}
 .nx-outcome[data-outcome="success"] .nx-result-mark {
-  color: var(--good);
-  background: color-mix(in srgb, var(--good) 12%, var(--card));
+  position: relative;
+  width: 100%;
+  height: 150px;
+  margin: 0;
+  border-radius: 18px;
+  background: linear-gradient(color-mix(in srgb, var(--good) 8%, var(--card)), var(--fill));
+}
+.nx-outcome[data-outcome="success"] .nx-result-mark::before {
+  content: "";
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow:
+    0 0 0 14px color-mix(in srgb, var(--good) 14%, transparent),
+    0 0 0 28px color-mix(in srgb, var(--good) 7%, transparent);
+}
+.nx-outcome[data-outcome="success"] .nx-result-mark svg {
+  position: relative;
+  color: var(--card);
 }
 .nx-outcome[data-outcome="failure"] .nx-result-mark {
   color: var(--bad);

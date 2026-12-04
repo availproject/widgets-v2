@@ -48,9 +48,10 @@ export function Progress({
             </span>
             <div className="nx-copy">
               <strong>
-                {step.label} <span className="nx-sr">— {statusLabels[step.status]}</span>
+                {step.label}
+                {step.description && <span className="nx-sr"> — {statusLabels[step.status]}</span>}
               </strong>
-              {step.description && <small>{step.description}</small>}
+              <small>{step.description ?? statusLabels[step.status]}</small>
               {step.link && <ExternalLink link={step.link} />}
             </div>
           </li>

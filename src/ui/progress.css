@@ -1,55 +1,44 @@
 .nx-progress > li {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding-block: 13px;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
 }
 .nx-list.nx-progress > li + li {
   border: 0;
 }
-.nx-progress > li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 40px;
-  bottom: -11px;
-  left: 12px;
-  width: 1px;
-  background: var(--line);
-}
 .nx-step-mark {
-  width: 25px;
-  height: 25px;
-  flex: 0 0 25px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   display: grid;
   place-items: center;
-  position: relative;
   border-radius: 50%;
-  background: var(--fill);
-  color: var(--muted);
 }
-[data-status="pending"] > .nx-step-mark::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid var(--muted);
+[data-status="pending"] > .nx-step-mark {
+  border: 1px solid var(--muted);
 }
 [data-status="active"] > .nx-step-mark {
-  background: var(--accent-tint);
-}
-[data-status="active"] > .nx-step-mark::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--accent-text);
-  border-right-color: transparent;
-  border-radius: 50%;
+  border: 2px solid var(--accent-tint);
+  border-block-start-color: var(--accent-text);
   animation: nx-spin 800ms linear infinite;
 }
+[data-status="active"] .nx-copy small {
+  color: var(--accent-text);
+}
 [data-status="complete"] > .nx-step-mark {
-  color: var(--good);
-  background: color-mix(in srgb, var(--good) 12%, var(--card));
+  color: var(--nx-on-brand, light-dark(#fff, #121210));
+  background: var(--accent);
+}
+.nx-progress .nx-copy strong {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.nx-progress .nx-copy small {
+  font-size: 14px;
+  line-height: 18px;
 }
 [data-status="error"] > .nx-step-mark {
   color: var(--bad);
