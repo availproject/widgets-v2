@@ -1,3 +1,18 @@
+.nx-home {
+  --primary-height: 52px;
+  padding: 8px;
+}
+.nx-home .nx-header {
+  padding: 8px 12px 12px;
+  margin-block-end: 16px;
+}
+.nx-home .nx-heading h2 {
+  font-size: 20px;
+  line-height: 24px;
+}
+.nx-home .nx-actions {
+  margin: 16px 4px 4px;
+}
 .nx-methods {
   min-width: 0;
   border-radius: 14px;
@@ -5,7 +20,7 @@
   overflow: hidden;
 }
 .nx-method {
-  padding: 15px 14px;
+  padding: 14px 16px;
   cursor: pointer;
   transition: background-color 150ms;
 }
@@ -24,6 +39,8 @@
 }
 .nx-method strong {
   font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
 }
 .nx-method-icon {
   display: grid;

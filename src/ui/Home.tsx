@@ -23,7 +23,7 @@ export function Home({
   const name = useId();
   const canContinue = method === "wallet" || (method === "cash" && cashEnabled);
   return (
-    <section className="nx-panel">
+    <section className="nx-panel nx-home">
       <style>{styles}</style>
       <ScreenHeader
         title={title}
