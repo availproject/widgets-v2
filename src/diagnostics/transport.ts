@@ -1,4 +1,4 @@
-import type { WidgetAction } from "./actions";
+import type { WidgetAction } from "./actions.js";
 
 export interface TelemetryConfig {
   posthog?: { projectToken: string; host?: string };

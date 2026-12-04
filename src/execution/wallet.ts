@@ -1,5 +1,5 @@
 import { isAddress, isHex, numberToHex } from "viem";
-import type { Address, Hex } from "../evm";
+import type { Address, Hex } from "../evm.js";
 
 export interface WalletProvider {
   request(args: { method: string; params?: readonly unknown[] }): Promise<unknown>;

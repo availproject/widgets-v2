@@ -1,6 +1,6 @@
 import { encodeFunctionData, erc20Abi, keccak256, stringToHex, zeroAddress } from "viem";
-import type { Address, Hex } from "../evm";
-import { journal, type RecoveryOptions, sendConfirmed } from "./recovery";
+import type { Address, Hex } from "../evm.js";
+import { journal, type RecoveryOptions, sendConfirmed } from "./recovery.js";
 import {
   address,
   chainNumber,
@@ -10,7 +10,7 @@ import {
   verifyWallet,
   type WalletContext,
   withWalletLock,
-} from "./wallet";
+} from "./wallet.js";
 
 export interface DirectCall extends Transaction {
   spender?: Address;

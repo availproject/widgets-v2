@@ -1,5 +1,5 @@
 import { isWalletRejection } from "../api/errors";
-import type { Hex } from "../evm";
+import type { Hex } from "../evm.js";
 import {
   delay,
   type ExecutionStep,
@@ -10,7 +10,7 @@ import {
   type Transaction,
   verifyWallet,
   type WalletContext,
-} from "./wallet";
+} from "./wallet.js";
 
 export interface Checkpoint {
   operation: string;
