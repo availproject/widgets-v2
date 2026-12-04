@@ -12,38 +12,34 @@ export interface HistoryEntry {
   links?: readonly ExplorerLink[];
 }
 
+export interface HistoryIssue {
+  message: string;
+  retryLabel: string;
+  onRetry(): void;
+}
+
 export interface HistoryProps {
   entries: readonly HistoryEntry[];
   loading?: boolean;
-  error?: string;
+  issues?: readonly HistoryIssue[];
   onBack: () => void;
-  onRetry?: () => void;
   onMore?: () => void;
 }
 
-export function History({
-  entries,
-  loading = false,
-  error,
-  onBack,
-  onRetry,
-  onMore,
-}: HistoryProps) {
+export function History({ entries, loading = false, issues = [], onBack, onMore }: HistoryProps) {
   return (
     <section className="nx-panel">
       <style>{styles}</style>
       <ScreenHeader title="Deposit history" onBack={onBack} />
-      {error && (
-        <div className="nx-feedback" role="alert">
-          {error}
-          {onRetry && (
-            <button type="button" className="nx-secondary" onClick={onRetry}>
-              Try again
-            </button>
-          )}
+      {issues.map((issue) => (
+        <div className="nx-feedback" role="alert" key={issue.retryLabel}>
+          {issue.message}
+          <button type="button" className="nx-secondary" onClick={issue.onRetry}>
+            {issue.retryLabel}
+          </button>
         </div>
-      )}
-      {!entries.length && !loading && !error && (
+      ))}
+      {!entries.length && !loading && !issues.length && (
         <div className="nx-history-empty">
           <span className="nx-figure">
             <Icon name="history" />
@@ -81,7 +77,7 @@ export function History({
       )}
       {onMore && (
         <div className="nx-actions">
-          <button type="button" className="nx-secondary" onClick={onMore} disabled={loading}>
+          <button type="button" className="nx-secondary" onClick={onMore}>
             Load more deposits
           </button>
         </div>

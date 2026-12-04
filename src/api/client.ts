@@ -20,6 +20,7 @@ export interface ClientConfig {
   clientId: string;
   fetch?: typeof fetch;
 }
+export type HistorySource = "nexus" | "external";
 type Query = Record<string, string | number | readonly (string | number)[] | undefined>;
 
 export function createIntentClient(config: ClientConfig) {
@@ -107,14 +108,19 @@ export function createIntentClient(config: ClientConfig) {
       request<SubmitResult>("submit", undefined, body, signal),
     status: (id: string, signal?: AbortSignal) =>
       request<IntentStatusResult>(`status/${encodeURIComponent(id)}`, undefined, undefined, signal),
-    async history(account: string, offset = 0, limit = 20, signal?: AbortSignal) {
-      const query = { user: account, offset, limit };
-      const [nexus, external] = await Promise.all([
-        request<HistoryPage>("rffs", query, undefined, signal),
-        request<HistoryPage>("rffs-external", query, undefined, signal),
-      ]);
-      return { nexus, external };
-    },
+    historyPage: (
+      source: HistorySource,
+      account: string,
+      offset: number,
+      limit: number,
+      signal?: AbortSignal,
+    ) =>
+      request<HistoryPage>(
+        source === "nexus" ? "rffs" : "rffs-external",
+        { user: account, offset, limit },
+        undefined,
+        signal,
+      ),
   };
 }
 export type IntentClient = ReturnType<typeof createIntentClient>;

@@ -1,31 +1,26 @@
-import { useEffect, useState } from "react";
-import type { HistoryEntry as ApiEntry } from "../api/client";
-import { widgetError } from "../api/errors";
+import { useEffect, useMemo, useState } from "react";
+import type { HistorySource, IntentClient } from "../api/client";
 import { readLocalDeposits, recordLocalDeposit } from "../execution/local-history";
 import { checkPendingReceipts } from "../execution/pending-receipts";
-import { History, type HistoryEntry } from "../ui/History";
+import { useStore } from "../store";
+import { History, type HistoryIssue } from "../ui/History";
+import { activityEntries, createHistoryFeed } from "./activity-history";
 import type { DepositFlowProps } from "./types";
 
-function remoteEntry(row: ApiEntry): HistoryEntry & { time: number } {
-  const time = (row.created_at ?? row.updated_at ?? 0) * 1000;
-  return {
-    id: row.request_hash,
-    title: "Wallet deposit",
-    description: row.request_hash,
-    status: row.status,
-    time,
-    dateLabel: time ? new Date(time).toLocaleString() : undefined,
-    tone:
-      row.status === "fulfilled" ? "positive" : row.status === "expired" ? "warning" : "neutral",
-  };
+function useHistoryFeed(client: IntentClient, account: string, source: HistorySource) {
+  const feed = useMemo(() => createHistoryFeed(client, account, source), [client, account, source]);
+  const snapshot = useStore(feed.state);
+  useEffect(() => {
+    void feed.load();
+    return feed.cancel;
+  }, [feed]);
+  return { ...snapshot, load: feed.load };
 }
+
 export default function Activity({ client, account, provider, onBack }: DepositFlowProps) {
-  const [remote, setRemote] = useState<ReturnType<typeof remoteEntry>[]>([]);
-  const [offset, setOffset] = useState(0);
+  const nexus = useHistoryFeed(client, account, "nexus");
+  const external = useHistoryFeed(client, account, "external");
   const [revision, setRevision] = useState(0);
-  const [more, setMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [local, setLocal] = useState(() => readLocalDeposits(account));
   useEffect(() => {
     const update = () => setLocal(readLocalDeposits(account));
@@ -37,7 +32,7 @@ export default function Activity({ client, account, provider, onBack }: DepositF
     };
   }, [account]);
   const [receiptError, setReceiptError] = useState("");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: retry also requests pending receipts again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: revision retries a failed receipt check.
   useEffect(() => {
     const controller = new AbortController();
     setReceiptError("");
@@ -53,49 +48,42 @@ export default function Activity({ client, account, provider, onBack }: DepositF
     });
     return () => controller.abort();
   }, [account, provider, revision]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: revision retries the same failed page.
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    client
-      .history(account, offset, 20, controller.signal)
-      .then(({ nexus, external }) => {
-        if (controller.signal.aborted) return;
-        const page = [...nexus.rffs, ...external.rffs].map(remoteEntry);
-        setRemote((previous) => [
-          ...new Map([...(offset ? previous : []), ...page].map((e) => [e.id, e])).values(),
-        ]);
-        setMore(offset + 20 < Math.max(nexus.total, external.total));
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(widgetError(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+  const issues: HistoryIssue[] = [];
+  for (const [label, feed] of [
+    ["Nexus", nexus],
+    ["External", external],
+  ] as const) {
+    if (feed.error) {
+      issues.push({
+        message: `${label} history could not load. ${feed.error}`,
+        retryLabel: label === "Nexus" ? "Retry Nexus history" : "Retry external history",
+        onRetry: feed.load,
       });
-    return () => controller.abort();
-  }, [client, account, offset, revision]);
-  const entries = [
-    ...remote,
-    ...local.map((row) => ({
-      id: row.id,
-      title: row.kind === "cash" ? "Cash deposit" : "Direct deposit",
-      status: row.status,
-      amountLabel: row.amountLabel,
-      description: row.hash ?? row.id,
-      dateLabel: new Date(row.timestamp).toLocaleString(),
-      time: row.timestamp,
-    })),
-  ].sort((a, b) => b.time - a.time);
+    }
+  }
+  if (receiptError) {
+    issues.push({
+      message: receiptError,
+      retryLabel: "Retry pending receipts",
+      onRetry: () => setRevision((n) => n + 1),
+    });
+  }
+  const more = [nexus, external].filter(
+    (feed) => feed.nextOffset !== null && !feed.loading && !feed.error,
+  );
   return (
     <History
-      entries={entries}
-      loading={loading}
-      error={[error, receiptError].filter(Boolean).join(" ") || undefined}
+      entries={activityEntries([...nexus.rows, ...external.rows], local)}
+      loading={nexus.loading || external.loading}
+      issues={issues}
       onBack={onBack}
-      onRetry={() => setRevision((n) => n + 1)}
-      onMore={!loading && !error && more ? () => setOffset((n) => n + 20) : undefined}
+      onMore={
+        more.length
+          ? () => {
+              for (const feed of more) void feed.load();
+            }
+          : undefined
+      }
     />
   );
 }
