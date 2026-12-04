@@ -1,0 +1,64 @@
+.nx-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--fill);
+  padding-inline: 12px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.nx-search:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.nx-search input {
+  padding: 11px 0;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink);
+}
+.nx-selector-list {
+  max-height: min(46dvh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 10px;
+}
+.nx-option {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.nx-option:hover,
+.nx-option:focus-within {
+  background: var(--fill);
+}
+.nx-option:focus-visible {
+  outline-offset: -3px;
+}
+.nx-option:disabled,
+.nx-option:has(:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.nx-option input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent-text);
+}
+.nx-asset-logo {
+  border-radius: 50%;
+  font-weight: 550;
+  font-size: 12px;
+}
+.nx-trailing {
+  max-inline-size: 34%;
+  text-align: end;
+  font-size: 13px;
+}
+.nx-actions:empty {
+  display: none;
+}
