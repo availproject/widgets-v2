@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isWalletRejection, widgetError } from "../../api/errors";
 import type { Quote } from "../../api/types";
+import { assertDepositAmount } from "../../compat/deposit-amount";
+import { assertDepositDecimals } from "../../compat/deposit-units";
 import { DirectError, type DirectOptions } from "../../execution/direct";
 import { assetId, parseTokenAmount } from "../funding";
 import { requestDepositQuote } from "../quote";
@@ -15,7 +17,7 @@ export function useExactOutQuote(
   text: string,
   sources?: readonly string[],
 ) {
-  const { config, account, provider, client, onAction } = props;
+  const { config, account, provider, client, onAction, onError } = props;
   const [quote, setQuote] = useState<Quote>();
   const [direct, setDirect] = useState<DirectOptions>();
   const [error, setError] = useState<string>();
@@ -41,7 +43,9 @@ export function useExactOutQuote(
       try {
         const destination = config.destination;
         if (!destination) throw new Error("The app must configure a destination for this deposit.");
+        assertDepositDecimals(catalog.token.decimals, config.destinationToken?.decimals);
         const amount = parseTokenAmount(text, catalog.token.decimals);
+        assertDepositAmount(amount, catalog.token.decimals, config.validation);
         const selected = resolveSources(sources, catalog.balances);
         if (!routeOnly && hasDirectCandidate(catalog, amount, selected)) {
           const options = { ...destination, account, provider, amount };
@@ -80,18 +84,29 @@ export function useExactOutQuote(
           selected,
         );
         onAction("quote.requested");
-        const next = await requestDepositQuote(client, body, config, account, signal);
+        const next = await requestDepositQuote(
+          client,
+          body,
+          config,
+          account,
+          signal,
+          catalog.token.decimals,
+        );
         signal.throwIfAborted();
         assertSelectedFunding(selected, next.input);
         setQuote(next);
         onAction("quote.ready");
       } catch (issue) {
-        if (!signal.aborted) setError(widgetError(issue));
+        if (!signal.aborted) {
+          const message = widgetError(issue);
+          setError(message);
+          onError?.(message);
+        }
       } finally {
         if (!signal.aborted) setBusy(false);
       }
     },
-    [reset, config, text, catalog, sources, account, provider, client, onAction],
+    [reset, config, text, catalog, sources, account, provider, client, onAction, onError],
   );
   return { quote, direct, busy, error, offerRoute, request, reset };
 }

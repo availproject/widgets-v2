@@ -24,7 +24,7 @@ function AmountForm({
   freshness: ReactNode;
 }) {
   const { onAction, onBack } = props;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.config.prefill?.amount ?? "");
   const [manual, setManual] = useState<string[]>();
   const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
