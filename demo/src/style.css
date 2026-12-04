@@ -177,7 +177,7 @@ input[type="color"] {
 }
 .preview > [data-nexus-widget],
 .preview > div {
-  width: min(100%, 432px);
+  width: min(100%, 450px);
   min-width: 0;
 }
 .preview p {

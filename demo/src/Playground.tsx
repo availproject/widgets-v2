@@ -4,12 +4,21 @@ import {
   NexusWidget,
   type WidgetConfig,
 } from "@avail-project/widgets";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 import { destination, examples } from "./examples";
 
 type Theme = "light" | "dark" | "system";
 type Example = keyof typeof examples;
+
+const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
+function subscribeToTheme(update: () => void) {
+  darkPreference.addEventListener("change", update);
+  return () => darkPreference.removeEventListener("change", update);
+}
+function prefersDark() {
+  return darkPreference.matches;
+}
 export interface PlaygroundWallet {
   account?: Address;
   provider?: HostWallet;
@@ -33,7 +42,10 @@ export function Playground({
   const [route, setRoute] = useState<"exactIn" | "exactOut">("exactIn");
   const [theme, setTheme] = useState<Theme>("light");
   const [title, setTitle] = useState("Deposit");
-  const [color, setColor] = useState("#135ad7");
+  const [color, setColor] = useState<string>();
+  const deviceIsDark = useSyncExternalStore(subscribeToTheme, prefersDark);
+  const defaultColor =
+    theme === "dark" || (theme === "system" && deviceIsDark) ? "#2f86ff" : "#006bf4";
   const [cash, enableCash] = useState(false);
   const config = useMemo<WidgetConfig>(
     () => ({
@@ -141,7 +153,11 @@ export function Playground({
             </label>
             <label>
               Accent
-              <input type="color" value={color} onChange={(e) => setColor(e.currentTarget.value)} />
+              <input
+                type="color"
+                value={color ?? defaultColor}
+                onChange={(e) => setColor(e.currentTarget.value)}
+              />
             </label>
           </div>
         </section>
