@@ -5,8 +5,10 @@ import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
 import { AmountInput } from "./AmountInput";
+import { hasDirectCandidate } from "./directFunding";
 import { ExactOutState } from "./ExactOutState";
 import styles from "./exact-out.css?inline";
+import { resolveSources } from "./fundingRequest";
 import { QuoteFunding } from "./QuoteFunding";
 import { SourcePicker } from "./SourcePicker";
 import { useExactOutQuote } from "./useExactOutQuote";
@@ -18,20 +20,26 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
   const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
   const [requote, setRequote] = useState(false);
-  const { quote, busy, error, request, reset } = useExactOutQuote(props, catalog, text, manual);
+  const { quote, direct, busy, error, offerRoute, request, reset } = useExactOutQuote(
+    props,
+    catalog,
+    text,
+    manual,
+  );
   const selected =
     manual ?? quote?.input.map((leg) => assetId(leg.chainId, leg.tokenAddress)) ?? [];
-  // Refresh a previously priced route after edits.
+  // Refresh a previously priced route after edits. Wallet network changes require a click.
   useEffect(() => {
     if (!requote || picker || !text || manual?.length === 0) return;
     try {
-      parseTokenAmount(text, catalog.token.decimals);
+      const amount = parseTokenAmount(text, catalog.token.decimals);
+      if (hasDirectCandidate(catalog, amount, resolveSources(manual, catalog.balances))) return;
     } catch {
       return;
     }
     const timer = setTimeout(() => {
       setRequote(false);
-      void request();
+      void request(true);
     }, 400);
     return () => clearTimeout(timer);
   }, [requote, text, picker, manual, catalog, request]);
@@ -45,7 +53,7 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
     const timer = setTimeout(
       () => {
         onAction("quote.expired");
-        void request();
+        void request(true);
       },
       Math.min(expiry - Date.now(), 2_147_483_647),
     );
@@ -59,17 +67,17 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
     setReview(false);
     reset();
   };
-  if (review && quote?.isExecutable) {
+  if (direct || (review && quote?.isExecutable)) {
     return (
       <DepositReview
         {...props}
         catalog={catalog}
         onDone={props.onBack}
-        quote={quote}
+        {...(direct ? { direct } : { quote })}
         onBack={editAmount}
         onRefresh={() => {
           setReview(false);
-          void request();
+          void request(!direct);
         }}
       />
     );
@@ -170,6 +178,11 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
           </p>
         )}
         <div className="nx-actions">
+          {offerRoute && (
+            <button type="button" className="nx-secondary" onClick={() => void request(true)}>
+              Check an intent route instead
+            </button>
+          )}
           <button
             className="nx-primary"
             type="submit"
