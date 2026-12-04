@@ -1,5 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { formatUnits } from "viem";
+import { assertDepositAmount } from "../../compat/deposit-amount";
+import { assertDepositDecimals } from "../../compat/deposit-units";
 import {
   DirectError,
   type DirectOptions,
@@ -9,6 +11,7 @@ import {
   prepareDirect,
 } from "../../execution/direct";
 import { recordLocalDeposit } from "../../execution/local-history";
+import { receiptUrl } from "../../execution/receipt-url";
 import type { ExecutionStep } from "../../execution/wallet";
 import type { DepositFlowProps } from "../types";
 import type { CashClient, CashQuote, CashSession } from "./api";
@@ -39,6 +42,8 @@ interface Operations {
   payment?: Payment;
   config: DepositFlowProps["config"];
   onAction: DepositFlowProps["onAction"];
+  onComplete?: DepositFlowProps["onComplete"];
+  explorerUrl?: string;
   direct: (amount: bigint) => DirectOptions;
   setStep: (step: ExecutionStep) => void;
   perform: (
@@ -60,6 +65,8 @@ export function paymentActions({
   payment,
   config,
   onAction,
+  onComplete,
+  explorerUrl,
   direct,
   setStep,
   perform,
@@ -99,11 +106,14 @@ export function paymentActions({
         quote.destinationCurrencyCode !== selection.asset.currencyCode
       )
         throw new Error("The payment quote changed its destination. Refresh prices.");
-      if (!landsAtWallet)
-        await preflightFunding({
-          ...direct(rawCashAmount(quote.destinationAmount, selection.asset.decimals)),
-          signal,
-        });
+      assertDepositDecimals(selection.asset.decimals, config.destinationToken?.decimals);
+      const quotedAmount = rawCashAmount(quote.destinationAmount, selection.asset.decimals);
+      if (landsAtWallet) {
+        assertDepositAmount(quotedAmount, selection.asset.decimals, config.validation);
+      } else {
+        const plan = await preflightFunding({ ...direct(quotedAmount), signal });
+        assertDepositAmount(plan.amount, selection.asset.decimals, config.validation);
+      }
       const saved: Payment = {
         key: crypto.randomUUID(),
         asset: selection.asset,
@@ -148,6 +158,7 @@ export function paymentActions({
         throw new Error(
           "The provider cannot verify the funded asset. Check the payment reference before depositing.",
         );
+      assertDepositDecimals(fundedAsset.decimals, config.destinationToken?.decimals);
       const delivery = await confirmedFunding({ ...direct(0n), signal }, latest, fundedAsset);
       const { amount } = delivery;
       const receivedLabel = `${formatUnits(amount, fundedAsset.decimals)} ${fundedAsset.name}`;
@@ -162,6 +173,7 @@ export function paymentActions({
         onAction("onramp.funded");
       }
       if (landsAtWallet) {
+        assertDepositAmount(amount, fundedAsset.decimals, config.validation);
         persist({ ...saved, confirmed: delivery.hash });
         recordLocalDeposit(account, {
           id: session.sessionId,
@@ -172,10 +184,12 @@ export function paymentActions({
           amountLabel: receivedLabel,
         });
         onAction("deposit.confirmed");
+        onComplete?.(receiptUrl(explorerUrl, delivery.hash));
         return;
       }
       if (!preview && !saved.deposit?.transactions.deposit) {
         const plan = await prepareDirect({ ...direct(amount), signal });
+        assertDepositAmount(plan.amount, fundedAsset.decimals, config.validation);
         setPreview({
           baseUnits: plan.amount,
           amount: `${formatUnits(plan.amount, fundedAsset.decimals)} ${fundedAsset.name}`,
@@ -221,6 +235,7 @@ export function paymentActions({
         amountLabel: preview?.amount ?? receivedLabel,
       });
       onAction("deposit.confirmed");
+      onComplete?.(receiptUrl(explorerUrl, hash));
     });
   }
 
