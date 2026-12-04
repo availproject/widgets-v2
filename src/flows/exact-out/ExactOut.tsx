@@ -5,6 +5,7 @@ import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
 import { AmountInput } from "./AmountInput";
+import { ExactOutState } from "./ExactOutState";
 import styles from "./exact-out.css?inline";
 import { QuoteFunding } from "./QuoteFunding";
 import { SourcePicker } from "./SourcePicker";
@@ -158,6 +159,11 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
           </p>
         )}
         {quote && <QuoteFunding quote={quote} balances={catalog.balances} />}
+        {busy && (
+          <p className="nx-feedback nx-muted" role="status">
+            Checking funding for your deposit…
+          </p>
+        )}
         {error && (
           <p className="nx-feedback" role="alert">
             {error}
@@ -193,15 +199,12 @@ export default function ExactOut(props: DepositFlowProps) {
   );
   if (!catalog)
     return (
-      <section className="nx-panel">
-        <ScreenHeader title="Deposit an exact amount" onBack={props.onBack} />
-        <p role={error ? "alert" : "status"}>{error ?? "Loading your deposit asset…"}</p>
-        {error && (
-          <button type="button" className="nx-secondary" onClick={retry}>
-            Try again
-          </button>
-        )}
-      </section>
+      <ExactOutState
+        loading={!error}
+        message={error ?? "Loading your deposit asset and wallet balances…"}
+        onBack={props.onBack}
+        onRetry={error ? retry : undefined}
+      />
     );
   const destination = props.config.destination;
   const sessionKey = [
