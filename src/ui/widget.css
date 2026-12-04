@@ -368,3 +368,21 @@
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: end reduced-motion override. */
+
+.nx-wallet-amount {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-wallet-amount input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--fill);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}

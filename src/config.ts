@@ -13,6 +13,8 @@ export interface Destination {
   /** Set only for a contract whose ABI explicitly credits the supplied beneficiary. */
   creditsBeneficiary?: boolean;
   gasLimit?: bigint;
+  /** Display unit for a native deposit without a catalog lookup. Defaults to base units. */
+  nativeCurrency?: { symbol: string; decimals: number };
 }
 
 export interface WidgetConfig {

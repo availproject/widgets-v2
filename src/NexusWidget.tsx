@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { createIntentClient } from "./api/client";
 import { widgetError } from "./api/errors";
 import type { WidgetConfig } from "./config.js";
@@ -18,6 +18,7 @@ import { WidgetFrame } from "./ui/WidgetFrame";
 export type { WidgetConfig } from "./config.js";
 
 const initialConfig: WidgetConfig = {};
+const WalletFundingGate = lazy(() => import("./flows/WalletFundingGate"));
 export function NexusWidget({
   config = initialConfig,
   onSelectMethod,
@@ -94,6 +95,26 @@ export function NexusWidget({
     config.clientId,
     config.apiBaseUrl,
   ].join("/");
+  const flowProps =
+    api.client && wallet.account && wallet.provider
+      ? {
+          config,
+          client: api.client,
+          provider: wallet.provider,
+          account: wallet.account,
+          onBack: home,
+          onAction,
+        }
+      : undefined;
+  const routedScreen =
+    Flow && flowProps ? (
+      <Flow {...flowProps} />
+    ) : (
+      <section className="nx-panel">
+        <ScreenHeader title="Deposit" onBack={home} />
+        <p role="status">Routed funding is unavailable in this build.</p>
+      </section>
+    );
   return (
     <WidgetFrame appearance={config.appearance}>
       <WidgetErrorBoundary key={identity} onReturn={home}>
@@ -108,7 +129,11 @@ export function NexusWidget({
               setPage("history");
             }}
           />
-        ) : !api.client || !wallet.provider || !wallet.account || !Flow ? (
+        ) : !api.client ||
+          !wallet.provider ||
+          !wallet.account ||
+          !flowProps ||
+          (!Flow && page !== "wallet") ? (
           <section className="nx-panel">
             <ScreenHeader
               title={page === "history" ? "Deposit history" : "Deposit"}
@@ -137,15 +162,11 @@ export function NexusWidget({
               client={api.client}
               onBack={home}
             >
-              <Flow
-                key={identity}
-                config={config}
-                client={api.client}
-                account={wallet.account}
-                provider={wallet.provider}
-                onBack={home}
-                onAction={onAction}
-              />
+              {page === "wallet" ? (
+                <WalletFundingGate {...flowProps}>{routedScreen}</WalletFundingGate>
+              ) : (
+                routedScreen
+              )}
             </IntentRecoveryGate>
           </Suspense>
         )}
