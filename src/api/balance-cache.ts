@@ -1,14 +1,13 @@
+import { readBalanceWithDeadline } from "../balance-deadline";
 import { BALANCE_FRESH_MS, BALANCE_RETRY_MS } from "../balance-policy";
-import type { Balance } from "./types";
+import { type BalancePayload, parseBalancePayload } from "./balance-payload";
+
+export type { BalancePayload } from "./balance-payload";
 
 export interface BalanceScope {
   baseUrl: string;
   clientId: string;
   account: string;
-}
-export interface BalancePayload {
-  balances: Balance[];
-  errored: boolean;
 }
 export interface BalanceSnapshot {
   data?: BalancePayload;
@@ -20,7 +19,7 @@ export interface BalanceSnapshot {
   invalidation: number;
 }
 
-type FetchBalances = (signal: AbortSignal, forceServerRefresh: boolean) => Promise<BalancePayload>;
+type FetchBalances = (signal: AbortSignal, forceServerRefresh: boolean) => Promise<unknown>;
 type LoadOptions = { signal?: AbortSignal; force?: boolean };
 
 const retainedScopes = 64;
@@ -158,9 +157,10 @@ export function createBalanceCache() {
     let data: BalancePayload | undefined;
     let failure: unknown;
     try {
-      data = await fetcher(controller.signal, flight.forced);
-      if (!data || !Array.isArray(data.balances) || typeof data.errored !== "boolean")
-        throw new Error("The service returned an invalid balance response.");
+      const response = await readBalanceWithDeadline(controller, () =>
+        fetcher(controller.signal, flight.forced),
+      );
+      data = parseBalancePayload(response);
       if (data.errored) throw new Error("Some balances could not be refreshed.");
     } catch (error) {
       failure = error ?? new Error("Balances could not be refreshed.");
@@ -181,7 +181,7 @@ export function createBalanceCache() {
     } else {
       entry.retryAt = Date.now() + BALANCE_RETRY_MS;
       entry.forceNext = flight.forced;
-      const partial = data?.errored === true && Array.isArray(data.balances) ? data : undefined;
+      const partial = data?.errored ? data : undefined;
       entry.snapshot = {
         ...previous,
         data: previous.updatedAt !== undefined ? previous.data : (partial ?? previous.data),
