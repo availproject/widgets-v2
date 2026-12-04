@@ -1,0 +1,38 @@
+.nx-methods {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.nx-method {
+  padding: 15px 14px;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.nx-method:hover {
+  background: var(--shell);
+}
+.nx-method:has(:checked) {
+  background: var(--accent-tint);
+}
+.nx-method input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--accent-text);
+}
+.nx-method strong {
+  font-size: 16px;
+}
+.nx-method-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 36px;
+  color: var(--muted);
+}
+.nx-method:has(:checked) .nx-method-icon {
+  color: var(--accent-text);
+}
