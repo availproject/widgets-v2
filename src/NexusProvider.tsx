@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
-import { type Address, isAddress } from "viem";
+import { isAddress } from "viem";
+import type { Address } from "./evm";
 import type { WalletProvider } from "./execution/wallet";
 import { createStore, useStore } from "./store";
 

@@ -1,12 +1,5 @@
-import {
-  type Address,
-  encodeFunctionData,
-  erc20Abi,
-  type Hex,
-  keccak256,
-  stringToHex,
-  zeroAddress,
-} from "viem";
+import { encodeFunctionData, erc20Abi, keccak256, stringToHex, zeroAddress } from "viem";
+import type { Address, Hex } from "../evm";
 import { journal, type RecoveryOptions, sendConfirmed } from "./recovery";
 import {
   address,

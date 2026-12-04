@@ -1,0 +1,122 @@
+import { encodeFunctionData, erc20Abi } from "viem";
+import type { IntentClient, Quote, QuoteRequest } from "../api/client";
+import type { WidgetConfig } from "../config";
+import type { Address } from "../evm";
+import { sameToken } from "./funding";
+
+// Circle-issued mainnet USDC. Match deployments, never the user-controlled symbol.
+// https://developers.circle.com/stablecoins/usdc-contract-addresses
+const usdc: Record<string, string> = {
+  EVM_1: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+  EVM_10: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+  EVM_137: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+  EVM_8453: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  EVM_42161: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+  EVM_43114: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+};
+const isUsdc = (chain: string, token: string) => usdc[chain]?.toLowerCase() === token.toLowerCase();
+function checkRelay(quote: Quote) {
+  if (
+    quote.provider !== "relay" ||
+    !quote.supportsDestinationCalls ||
+    quote.input.length !== 1 ||
+    !isUsdc(quote.input[0].chainId, quote.input[0].tokenAddress) ||
+    !isUsdc(quote.output.chainId, quote.output.tokenAddress)
+  )
+    throw new Error(
+      "Choose one supported source of native USDC. This route cannot guarantee a contract deposit for every source.",
+    );
+}
+function validateOutput(quote: Quote, request: QuoteRequest) {
+  if (
+    quote.tradeType !== request.tradeType ||
+    quote.output.chainId !== request.output.chainId ||
+    !sameToken(quote.output.tokenAddress, request.output.token)
+  )
+    throw new Error("The service returned a different destination or route. Request a new quote.");
+  const encoded = (value: string) => value.slice(2).toLowerCase().padStart(64, "0");
+  if (
+    quote.rff.recipient_address.slice(2).toLowerCase() !==
+      encoded(request.recipient ?? request.sender) ||
+    BigInt(quote.rff.destination_chain_id) !== BigInt(request.output.chainId.slice(4)) ||
+    !quote.rff.parties.some(
+      (p) => p.universe === "EVM" && p.address.slice(2).toLowerCase() === encoded(request.sender),
+    ) ||
+    (request.tradeType === "exactOutput" && quote.output.amount !== request.output.amount)
+  )
+    throw new Error(
+      "The quoted recipient, sender or output does not match this deposit. Request a new quote.",
+    );
+  return quote;
+}
+export async function requestDepositQuote(
+  client: IntentClient,
+  request: QuoteRequest,
+  config: WidgetConfig,
+  account: Address,
+  signal?: AbortSignal,
+): Promise<Quote> {
+  const dest = config.destination;
+  if (
+    !dest ||
+    dest.chainId !== Number(request.output.chainId.replace("EVM_", "")) ||
+    !sameToken(dest.token, request.output.token)
+  )
+    throw new Error("The app's deposit destination changed. Start a new review.");
+  const body = { ...request, sender: account, recipient: dest.recipient };
+  if (!dest.call) return validateOutput(await client.quote(body, signal), body);
+  if (!dest.creditsBeneficiary)
+    throw new Error(
+      "This contract must explicitly credit the connected wallet. Deposit directly on the destination network.",
+    );
+  if (
+    !isUsdc(body.output.chainId, dest.token) ||
+    (body.input && (body.input.length !== 1 || !isUsdc(body.input[0].chainId, body.input[0].token)))
+  )
+    throw new Error("Routed contract deposits require one supported source of native USDC.");
+  const relay: QuoteRequest = { ...body, preferredProviders: ["relay"] };
+  let amount: bigint;
+  if (request.tradeType === "exactInput") {
+    const preview = validateOutput(await client.quote(relay, signal), relay);
+    checkRelay(preview);
+    amount = BigInt(preview.minAmountOut);
+  } else {
+    amount = BigInt(request.output.amount ?? "0");
+    if (!relay.sources)
+      relay.sources = Object.entries(usdc).map(([chainId, token]) => ({
+        chainId,
+        tokens: [token],
+      }));
+  }
+  if (amount <= 0n) throw new Error("The service could not guarantee a positive deposit amount.");
+  const call = dest.call(amount, account);
+  if (!call.data || call.data === "0x" || (call.value ?? 0n) !== 0n)
+    throw new Error("This USDC deposit requires a contract call without a native token payment.");
+  const approval = encodeFunctionData({
+    abi: erc20Abi,
+    functionName: "approve",
+    args: [call.spender ?? call.to, amount],
+  });
+  const signed = validateOutput(
+    await client.quote(
+      {
+        ...relay,
+        destinationCalls: [
+          { to: dest.token, data: approval, value: "0" },
+          { to: call.to, data: call.data, value: "0" },
+        ],
+      },
+      signal,
+    ),
+    relay,
+  );
+  checkRelay(signed);
+  if (
+    BigInt(signed.minAmountOut) < amount ||
+    (request.tradeType === "exactInput" && BigInt(signed.minAmountOut) !== amount)
+  )
+    throw new Error(
+      "The guaranteed amount changed while pricing the contract call. Refresh the quote or deposit directly.",
+    );
+  return signed;
+}

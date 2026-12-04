@@ -1,0 +1,65 @@
+.nx-outcome {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 9px;
+  padding: 14px 6px;
+}
+.nx-result-mark {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-block-end: 5px;
+  border-radius: 50%;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+}
+.nx-outcome[data-outcome="success"] .nx-result-mark {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--card));
+}
+.nx-outcome[data-outcome="failure"] .nx-result-mark {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--card));
+}
+.nx-outcome h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.nx-outcome p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.nx-details {
+  margin: 12px 0;
+  padding: 4px 12px;
+  background: var(--fill);
+  border-radius: 12px;
+}
+.nx-details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding-block: 9px;
+  font-size: 14px;
+}
+.nx-details > div + div {
+  border-block-start: 1px solid var(--line);
+}
+.nx-details dt {
+  color: var(--muted);
+}
+.nx-details dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.nx-result-links {
+  display: flex;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}

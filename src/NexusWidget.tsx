@@ -11,6 +11,7 @@ import { exactOutFlow } from "./flows/exact-out/entry";
 import { useWallet } from "./NexusProvider";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
+import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
 import { WidgetFrame } from "./ui/WidgetFrame";
 
 export type { WidgetConfig } from "./config";
@@ -94,46 +95,51 @@ export function NexusWidget({
   ].join("/");
   return (
     <WidgetFrame appearance={config.appearance}>
-      {page === "home" ? (
-        <Home
-          title={config.title}
-          cashEnabled={config.onramp?.enabled}
-          onWallet={() => choose("wallet")}
-          onCash={() => choose("cash")}
-          onHistory={() => {
-            onAction("history.opened");
-            setPage("history");
-          }}
-        />
-      ) : !api.client || !wallet.provider || !wallet.account || !Flow ? (
-        <section className="nx-panel">
-          <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
-          <p role="status">
-            {api.error ??
-              (wallet.account && !Flow
-                ? "This deposit option is unavailable in this build."
-                : "Connect your wallet to continue.")}
-          </p>
-          {(error || wallet.error) && <p role="alert">{error || wallet.error}</p>}
-          {!wallet.account && (
-            <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
-              {connecting ? "Connecting…" : "Connect wallet"}
-            </button>
-          )}
-        </section>
-      ) : (
-        <Suspense fallback={<p role="status">Opening deposit…</p>}>
-          <Flow
-            key={identity}
-            config={config}
-            client={api.client}
-            account={wallet.account}
-            provider={wallet.provider}
-            onBack={home}
-            onAction={onAction}
+      <WidgetErrorBoundary key={identity} onReturn={home}>
+        {page === "home" ? (
+          <Home
+            title={config.title}
+            cashEnabled={config.onramp?.enabled}
+            onWallet={() => choose("wallet")}
+            onCash={() => choose("cash")}
+            onHistory={() => {
+              onAction("history.opened");
+              setPage("history");
+            }}
           />
-        </Suspense>
-      )}
+        ) : !api.client || !wallet.provider || !wallet.account || !Flow ? (
+          <section className="nx-panel">
+            <ScreenHeader
+              title={page === "history" ? "Deposit history" : "Deposit"}
+              onBack={home}
+            />
+            <p role="status">
+              {api.error ??
+                (wallet.account && !Flow
+                  ? "This deposit option is unavailable in this build."
+                  : "Connect your wallet to continue.")}
+            </p>
+            {(error || wallet.error) && <p role="alert">{error || wallet.error}</p>}
+            {!wallet.account && (
+              <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
+                {connecting ? "Connecting…" : "Connect wallet"}
+              </button>
+            )}
+          </section>
+        ) : (
+          <Suspense fallback={<p role="status">Opening deposit…</p>}>
+            <Flow
+              key={identity}
+              config={config}
+              client={api.client}
+              account={wallet.account}
+              provider={wallet.provider}
+              onBack={home}
+              onAction={onAction}
+            />
+          </Suspense>
+        )}
+      </WidgetErrorBoundary>
     </WidgetFrame>
   );
   return className ? <div className={className}>{content}</div> : content;

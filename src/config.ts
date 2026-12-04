@@ -1,6 +1,6 @@
-import type { Address } from "viem";
 import type { WidgetDiagnostics } from "./diagnostics/logger";
 import type { TelemetryConfig } from "./diagnostics/transport";
+import type { Address } from "./evm";
 import type { DirectOptions } from "./execution/direct";
 import type { Appearance } from "./ui/WidgetFrame";
 

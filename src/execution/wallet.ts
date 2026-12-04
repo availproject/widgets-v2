@@ -1,4 +1,5 @@
-import { type Address, type Hex, isAddress, isHex, numberToHex } from "viem";
+import { isAddress, isHex, numberToHex } from "viem";
+import type { Address, Hex } from "../evm";
 
 export interface WalletProvider {
   request(args: { method: string; params?: readonly unknown[] }): Promise<unknown>;

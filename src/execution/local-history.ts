@@ -1,4 +1,4 @@
-import type { Hex } from "viem";
+import type { Hex } from "../evm";
 export interface LocalDeposit {
   id: string;
   kind: "direct" | "cash";
