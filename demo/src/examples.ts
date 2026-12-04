@@ -1,4 +1,4 @@
-import type { WidgetConfig } from "@avail-project/widgets";
+import type { Destination } from "@avail-project/widgets";
 import { type Address, encodeFunctionData, parseAbi } from "viem";
 
 // Circle's native USDC deployments and Aave's published Base v3 address book.
@@ -9,19 +9,13 @@ const supplyAbi = parseAbi([
   "function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode)",
 ]);
 
-// This public local-development account is displayed only while the demo has no signer.
-export const previewRecipient = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-
 export const examples = {
   base: "USDC to my wallet on Base",
   arbitrum: "USDC to my wallet on Arbitrum",
   aave: "Supply USDC to Aave on Base",
 };
 
-export function destination(
-  example: keyof typeof examples,
-  account: Address,
-): WidgetConfig["destination"] {
+export function destination(example: keyof typeof examples, account: Address): Destination {
   switch (example) {
     case "base":
       return { chainId: 8453, token: baseUsdc, recipient: account };

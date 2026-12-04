@@ -4,9 +4,9 @@ import {
   NexusWidget,
   type WidgetConfig,
 } from "@avail-project/widgets";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { Address } from "viem";
-import { destination, examples, previewRecipient } from "./examples";
+import { destination, examples } from "./examples";
 
 type Theme = "light" | "dark" | "system";
 type Example = keyof typeof examples;
@@ -15,11 +15,20 @@ export interface PlaygroundWallet {
   provider?: HostWallet;
 }
 interface PlaygroundProps extends PlaygroundWallet {
-  onConnect?: () => void;
+  onConnect: () => Promise<void>;
+  onManage?: () => void;
+  walletChoice?: ReactNode;
   connectionError?: string;
 }
 
-export function Playground({ account, provider, onConnect, connectionError }: PlaygroundProps) {
+export function Playground({
+  account,
+  provider,
+  onConnect,
+  onManage,
+  walletChoice,
+  connectionError,
+}: PlaygroundProps) {
   const [example, setExample] = useState<Example>("base");
   const [route, setRoute] = useState<"exactIn" | "exactOut">("exactIn");
   const [theme, setTheme] = useState<Theme>("light");
@@ -32,8 +41,7 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
       route,
       appearance: { theme, primaryColor: color },
       apiBaseUrl: import.meta.env.VITE_NEXUS_API_BASE_URL || undefined,
-      clientId: import.meta.env.VITE_NEXUS_CLIENT_ID || undefined,
-      destination: destination(example, account ?? previewRecipient),
+      destination: account && provider ? destination(example, account) : undefined,
       onConnect,
       onramp: {
         enabled: cash,
@@ -41,7 +49,7 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
         returnUrl: new URL("/onramp/complete", location.origin).href,
       },
     }),
-    [account, cash, color, example, onConnect, route, theme, title],
+    [account, provider, cash, color, example, onConnect, route, theme, title],
   );
 
   return (
@@ -50,11 +58,22 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
         <div className="wordmark">
           <img src="/nexus.svg" alt="" width="28" height="28" /> Nexus Widgets
         </div>
-        {onConnect && (
-          <button type="button" onClick={onConnect} className="connect">
-            {account ? `${account.slice(0, 6)}…${account.slice(-4)}` : "Connect wallet"}
-          </button>
-        )}
+        {account &&
+          provider &&
+          (onManage ? (
+            <button
+              type="button"
+              onClick={onManage}
+              className="connect"
+              aria-label={`Manage wallet ${account}`}
+            >
+              {account.slice(0, 6)}…{account.slice(-4)}
+            </button>
+          ) : (
+            <span className="connect" title={account}>
+              {account.slice(0, 6)}…{account.slice(-4)}
+            </span>
+          ))}
       </header>
       {connectionError && (
         <p role="alert" className="connection-error">
@@ -64,6 +83,7 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
       <main className="playground">
         <section className="settings" aria-label="Configure widget">
           <h1>Deposit playground</h1>
+          {walletChoice}
           <label>
             Deposit example
             <select value={example} onChange={(e) => setExample(e.currentTarget.value as Example)}>
@@ -126,19 +146,16 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
           </div>
         </section>
         <section className="preview" aria-label="Live widget preview" data-theme={theme}>
-          <NexusProvider provider={account ? provider : undefined}>
-            <NexusWidget config={config} />
+          <NexusProvider
+            provider={account ? provider : undefined}
+            config={{
+              network: "mainnet",
+              identity: { clientId: import.meta.env.VITE_NEXUS_CLIENT_ID || undefined },
+            }}
+          >
+            <NexusWidget connectedAddress={account} config={config} />
           </NexusProvider>
-          {!account && (
-            <p>
-              Preview recipient <code>{previewRecipient}</code>
-            </p>
-          )}
-          <p>
-            {onConnect
-              ? "Mainnet demo. Confirmed wallet transactions use real funds."
-              : "Preview mode. Set VITE_REOWN_PROJECT_ID to connect a wallet."}
-          </p>
+          <p>Mainnet demo. Confirmed wallet transactions use real funds.</p>
         </section>
       </main>
     </>
