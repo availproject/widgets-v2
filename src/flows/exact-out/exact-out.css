@@ -1,37 +1,3 @@
-.nx-output-label {
-  display: block;
-  margin-block: 4px 8px;
-  font-size: 14px;
-  color: var(--muted);
-}
-.nx-output-input {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 14px 12px;
-  background: var(--fill);
-  border-radius: 14px;
-}
-.nx-output-input:focus-within {
-  outline: 2px solid var(--accent-text);
-  outline-offset: 2px;
-}
-.nx-output-input input {
-  min-width: 0;
-  flex: 1;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font:
-    400 clamp(28px, 7vw, 40px) / 1.2 system-ui,
-    sans-serif;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-.nx-output-input input:focus-visible {
-  outline: 0;
-}
 .nx-funding-control {
   display: flex;
   gap: 12px;
