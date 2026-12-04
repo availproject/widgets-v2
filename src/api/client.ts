@@ -1,7 +1,7 @@
 import { balanceCache } from "./balance-cache";
+import { parseBalancePayload } from "./balance-payload";
 import { ApiError } from "./errors";
 import type {
-  Balance,
   Chain,
   HistoryPage,
   IntentStatusResult,
@@ -72,8 +72,8 @@ export function createIntentClient(config: ClientConfig) {
     clientId: config.clientId,
     account,
   });
-  const getBalances = (account: string, signal?: AbortSignal, refresh = false) =>
-    request<{ balances: Balance[]; errored: boolean }>(
+  const requestBalances = (account: string, signal?: AbortSignal, refresh = false) =>
+    request<unknown>(
       `balances/${encodeURIComponent(account)}`,
       refresh ? { refresh: "true" } : undefined,
       undefined,
@@ -86,7 +86,7 @@ export function createIntentClient(config: ClientConfig) {
     loadBalances: (account: string, options?: { signal?: AbortSignal; force?: boolean }) =>
       balanceCache.load(
         balanceScope(account),
-        (signal, refresh) => getBalances(account, signal, refresh),
+        (signal, refresh) => requestBalances(account, signal, refresh),
         options,
       ),
     invalidateBalances: (account: string) => balanceCache.invalidate(balanceScope(account)),
@@ -99,7 +99,8 @@ export function createIntentClient(config: ClientConfig) {
         undefined,
         signal,
       ),
-    getBalances,
+    getBalances: async (account: string, signal?: AbortSignal, refresh = false) =>
+      parseBalancePayload(await requestBalances(account, signal, refresh)),
     quote: (body: QuoteRequest, signal?: AbortSignal) =>
       request<Quote>("quote", undefined, body, signal),
     submit: (body: SubmitRequest, signal?: AbortSignal) =>
