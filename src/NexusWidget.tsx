@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { createIntentClient } from "./api/client";
 import { widgetError } from "./api/errors";
-import type { WidgetConfig } from "./config";
+import type { WidgetConfig } from "./config.js";
 import { createWidgetLogger } from "./diagnostics/logger";
 import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
@@ -15,7 +15,7 @@ import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
 import { WidgetFrame } from "./ui/WidgetFrame";
 
-export type { WidgetConfig } from "./config";
+export type { WidgetConfig } from "./config.js";
 
 const initialConfig: WidgetConfig = {};
 export function NexusWidget({
@@ -30,7 +30,7 @@ export function NexusWidget({
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
   onSelectMethod?: (method: "wallet" | "cash") => void;
-} = {}) {
+}) {
   const [page, setPage] = useState<"home" | "wallet" | "cash" | "history">("home");
   const wallet = useWallet();
   const [error, setError] = useState("");

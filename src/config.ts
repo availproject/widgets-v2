@@ -1,8 +1,8 @@
-import type { WidgetDiagnostics } from "./diagnostics/logger";
-import type { TelemetryConfig } from "./diagnostics/transport";
-import type { Address } from "./evm";
-import type { DirectOptions } from "./execution/direct";
-import type { Appearance } from "./ui/WidgetFrame";
+import type { WidgetDiagnostics } from "./diagnostics/logger.js";
+import type { TelemetryConfig } from "./diagnostics/transport.js";
+import type { Address } from "./evm.js";
+import type { DirectOptions } from "./execution/direct.js";
+import type { Appearance } from "./ui/WidgetFrame.js";
 
 export interface Destination {
   chainId: number;

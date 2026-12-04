@@ -30,7 +30,7 @@ try {
   ]);
   // Reuse just the dependency roots consumers receive, without a second network install.
   const required = { ...manifest.dependencies, ...manifest.peerDependencies };
-  for (const name of Object.keys(required)) {
+  for (const name of [...Object.keys(required), "@types/react", "@types/react-dom"]) {
     const entry = join(modules, name);
     await mkdir(dirname(entry), { recursive: true });
     await symlink(resolve("node_modules", name), entry, "dir");
@@ -43,6 +43,45 @@ renderToString(createElement(NexusWidget));`;
   const consumer = join(fixture, "consumer.mjs");
   await writeFile(consumer, publicImport);
   execFileSync(process.execPath, [consumer], { stdio: "inherit" });
+
+  const typedConsumer = join(fixture, "consumer.mts");
+  await writeFile(
+    typedConsumer,
+    `import { createElement } from "react";
+import { NexusProvider, NexusWidget, type HostWallet, type WidgetConfig } from "@avail-project/widgets";
+
+const account = "0x1234567890123456789012345678901234567890";
+const config: WidgetConfig = {
+  route: "exactOut",
+  appearance: { theme: "dark" },
+  diagnostics: "warnings",
+  destination: {
+    chainId: 8453, token: account, recipient: account, creditsBeneficiary: true,
+    call: (amount, beneficiary) => ({ to: beneficiary, data: "0x", value: amount }),
+  },
+};
+const provider: HostWallet = { request: async () => [] };
+createElement(NexusProvider, { provider, children: createElement(NexusWidget, { config }) });
+`,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      resolve("node_modules/typescript/bin/tsc"),
+      "--noEmit",
+      "--strict",
+      "--target",
+      "ES2022",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--types",
+      "react,react-dom",
+      typedConsumer,
+    ],
+    { cwd: fixture, stdio: "inherit" },
+  );
 } finally {
   await rm(fixture, { recursive: true, force: true });
 }
