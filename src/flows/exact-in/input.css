@@ -1,0 +1,20 @@
+.nx-spend {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 12px 0;
+}
+.nx-spend input {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  font-size: clamp(24px, 8vw, 42px);
+  font-variant-numeric: tabular-nums;
+}
+.nx-spend small {
+  color: var(--muted);
+}
