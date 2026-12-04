@@ -1,3 +1,4 @@
+import { balanceCache } from "./balance-cache";
 import { ApiError } from "./errors";
 import type {
   Balance,
@@ -66,7 +67,29 @@ export function createIntentClient(config: ClientConfig) {
     }
     return response.json() as Promise<T>;
   };
+  const balanceScope = (account: string) => ({
+    baseUrl: base.href,
+    clientId: config.clientId,
+    account,
+  });
+  const getBalances = (account: string, signal?: AbortSignal, refresh = false) =>
+    request<{ balances: Balance[]; errored: boolean }>(
+      `balances/${encodeURIComponent(account)}`,
+      refresh ? { refresh: "true" } : undefined,
+      undefined,
+      signal,
+    );
   return {
+    peekBalances: (account: string) => balanceCache.peek(balanceScope(account)),
+    subscribeBalances: (account: string, notify: () => void) =>
+      balanceCache.subscribe(balanceScope(account), notify),
+    loadBalances: (account: string, options?: { signal?: AbortSignal; force?: boolean }) =>
+      balanceCache.load(
+        balanceScope(account),
+        (signal, refresh) => getBalances(account, signal, refresh),
+        options,
+      ),
+    invalidateBalances: (account: string) => balanceCache.invalidate(balanceScope(account)),
     getChains: (query?: Query, signal?: AbortSignal) =>
       request<Chain[]>("chains", query, undefined, signal),
     getTokens: (query?: Query, signal?: AbortSignal) =>
@@ -76,13 +99,7 @@ export function createIntentClient(config: ClientConfig) {
         undefined,
         signal,
       ),
-    getBalances: (account: string, signal?: AbortSignal) =>
-      request<{ balances: Balance[]; errored: boolean }>(
-        `balances/${encodeURIComponent(account)}`,
-        undefined,
-        undefined,
-        signal,
-      ),
+    getBalances,
     quote: (body: QuoteRequest, signal?: AbortSignal) =>
       request<Quote>("quote", undefined, body, signal),
     submit: (body: SubmitRequest, signal?: AbortSignal) =>

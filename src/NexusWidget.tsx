@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createIntentClient } from "./api/client";
 import { widgetError } from "./api/errors";
 import type { WidgetConfig } from "./config.js";
+import type { WidgetAction } from "./diagnostics/actions";
 import { createWidgetLogger } from "./diagnostics/logger";
 import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
@@ -13,7 +14,7 @@ import { useWallet } from "./NexusProvider";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
-import { WidgetFrame } from "./ui/WidgetFrame";
+import { WidgetPresentation } from "./ui/WidgetPresentation";
 
 export type { WidgetConfig } from "./config.js";
 
@@ -22,6 +23,8 @@ const WalletFundingGate = lazy(() => import("./flows/WalletFundingGate"));
 export function NexusWidget({
   config = initialConfig,
   onSelectMethod,
+  className,
+  ...presentation
 }: {
   config?: WidgetConfig;
   className?: string;
@@ -95,6 +98,22 @@ export function NexusWidget({
     config.clientId,
     config.apiBaseUrl,
   ].join("/");
+  const account = wallet.account;
+  const onFlowAction = useCallback(
+    (action: WidgetAction) => {
+      if (
+        account &&
+        (action === "native.sent" ||
+          action === "intent.submitted" ||
+          action === "deposit.confirmed" ||
+          action === "onramp.funded")
+      ) {
+        api.client?.invalidateBalances(account);
+      }
+      onAction(action);
+    },
+    [account, api.client, onAction],
+  );
   const flowProps =
     api.client && wallet.account && wallet.provider
       ? {
@@ -103,7 +122,7 @@ export function NexusWidget({
           provider: wallet.provider,
           account: wallet.account,
           onBack: home,
-          onAction,
+          onAction: onFlowAction,
         }
       : undefined;
   const routedScreen =
@@ -115,12 +134,16 @@ export function NexusWidget({
         <p role="status">Routed funding is unavailable in this build.</p>
       </section>
     );
-  return (
-    <WidgetFrame appearance={config.appearance}>
+  const content = (
+    <WidgetPresentation
+      {...presentation}
+      appearance={config.appearance}
+      launcherLabel={config.title}
+    >
       <WidgetErrorBoundary key={identity} onReturn={home}>
         {page === "home" ? (
           <Home
-            title={config.title}
+            title={config.title ?? config.appearance?.heading}
             cashEnabled={config.onramp?.enabled}
             onWallet={() => choose("wallet")}
             onCash={() => choose("cash")}
@@ -171,7 +194,7 @@ export function NexusWidget({
           </Suspense>
         )}
       </WidgetErrorBoundary>
-    </WidgetFrame>
+    </WidgetPresentation>
   );
   return className ? <div className={className}>{content}</div> : content;
 }
