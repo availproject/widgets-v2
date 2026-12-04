@@ -81,3 +81,18 @@ const deposit = {
 | SDK and network | This build implements mainnet EVM deposits using the Intent API. A Wagmi host can pass its connector’s EIP-1193 provider to `handleInit`. Automatic Wagmi discovery, SDK methods, the shadcn installer, Send and Swap remain outside this package. |
 
 See the [provider guide](https://docs.availproject.org/docs/nexus/widgets), [exact-output configuration](https://docs.availproject.org/docs/nexus/widgets/deposit) and [exact-input configuration](https://docs.availproject.org/docs/nexus/widgets/deposit-exact-input).
+
+## Telemetry
+
+Configure either or both destinations on the widget. Use a public PostHog project token and a browser-facing SigNoz OTLP endpoint. For collectors requiring private credentials, point the widget at your server's forwarding endpoint.
+
+```tsx
+<NexusWidget config={{
+  telemetry: {
+    posthog: { projectToken: "your-public-project-token" },
+    signoz: { logsUrl: "/telemetry/v1/logs" }
+  }
+}} />
+```
+
+The widget batches action names, operation results and durations. An in-memory random ID groups events from one mounted widget. Wallet addresses, balances, transaction identifiers, signatures, calldata and raw exceptions stay out of the exported records. Each collector must allow requests from your application's origin.

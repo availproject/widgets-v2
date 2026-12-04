@@ -5,7 +5,6 @@ import { notifyHost } from "./compat/host-events";
 import type { ResolvedWidgetConfig } from "./config.js";
 import type { WidgetAction } from "./diagnostics/actions";
 import { createWidgetLogger } from "./diagnostics/logger";
-import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
 import {
@@ -18,9 +17,8 @@ import { exactOutFlow } from "./flows/exact-out/entry";
 import { FundingHome } from "./flows/FundingHome";
 import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
-import type { NexusWidgetProps } from "./NexusWidget";
-import { useStore } from "./store";
-import { DepositScreenMotion } from "./ui/DepositScreenMotion";
+import { observeFetch } from "./observability/requests";
+import { useTransport } from "./observability/useTransport";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
@@ -50,36 +48,23 @@ export function WidgetDeposit({
   );
   const { page, method, opening, message } = useStore(navigation.state);
   const wallet = useWallet();
-  const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
-  const requireIdentity = documented || wallet.providerConfigured;
-  const disabled = wallet.config.observability.disableLogging;
-  const telemetry = disabled || (requireIdentity && !identifiedHost) ? undefined : config.telemetry;
-  const onAction = useMemo(() => createTransport(telemetry), [telemetry]);
-  const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
-  const clientId =
-    config.clientId ??
-    (documented || wallet.providerConfigured ? wallet.config.identity.clientId : "widgets-v3");
-  const flowConfig = useMemo(() => ({ ...config, clientId }), [config, clientId]);
-  const wrongAccount = Boolean(
-    connectedAddress &&
-      wallet.account &&
-      wallet.account.toLowerCase() !== connectedAddress.toLowerCase(),
-  );
-  const account = wrongAccount ? undefined : wallet.account;
-  const reportError = useCallback((message: string) => notifyHost(onError, message), [onError]);
-  const complete = useCallback((url?: string) => notifyHost(onComplete, url), [onComplete]);
+  const [error, setError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const onAction = useTransport(config.telemetry);
   const api = useMemo(() => {
     try {
       return {
         client: createIntentClient({
           baseUrl: config.apiBaseUrl,
-          clientId,
+          fetch: onAction.request ? observeFetch(onAction.request) : undefined,
+          clientId: config.clientId ?? "widgets-v3",
         }),
       };
     } catch (e) {
       return { error: widgetError(e) };
     }
-  }, [config.apiBaseUrl, clientId]);
+  }, [config.apiBaseUrl, config.clientId, onAction]);
+  const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
   useEffect(() => {
     onAction("widget.opened");
     if (!disabled) log("info", "widget.opened");
