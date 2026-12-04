@@ -1,10 +1,12 @@
-import type { Hex } from "viem";
+import { useState } from "react";
+import { formatUnits, type Hex } from "viem";
 import type { ExecutionStep } from "../../execution/wallet";
 import { Progress, type ProgressStep } from "../../ui/Progress";
 import { Result } from "../../ui/Result";
 import { ExternalLink } from "../../ui/Screen";
 import type { CashSession } from "./api";
 import styles from "./cash.css?inline";
+import type { FundingPreview } from "./operations";
 import type { Payment } from "./storage";
 
 export interface StageProps {
@@ -14,12 +16,15 @@ export interface StageProps {
   busy: boolean;
   step?: ExecutionStep;
   depositHash?: Hex;
+  preview?: FundingPreview;
+  nativeCurrency?: { decimals: number; symbol: string };
   explorerUrl?: string;
   depositRecipient?: string;
   onRecover: () => void;
   onRetry: () => void;
   onDeposit: () => void;
   onDone: () => void;
+  onDiscard: () => void;
 }
 const progressText = {
   AWAITING_USER: "Open the provider to complete your purchase.",
@@ -43,13 +48,17 @@ export function PaymentStage({
   busy,
   step,
   explorerUrl,
+  preview,
+  nativeCurrency,
   depositRecipient,
   depositHash,
   onRecover,
   onRetry,
   onDeposit,
   onDone,
+  onDiscard,
 }: StageProps) {
+  const [reconciled, setReconciled] = useState(false);
   const checkout = session?.widgetUrl ?? session?.fallbackWidgetUrl;
   const state = session?.state;
   const txLink = (hash?: Hex) =>
@@ -133,6 +142,28 @@ export function PaymentStage({
               <dt>Deposit recipient</dt>
               <dd>{depositRecipient}</dd>
             </div>
+            {preview && (
+              <>
+                <div>
+                  <dt>Est. deposit</dt>
+                  <dd>{preview.amount}</dd>
+                </div>
+                <div>
+                  <dt>{preview.complete ? "Est. network fee" : "Est. approval fee"}</dt>
+                  <dd>
+                    {nativeCurrency
+                      ? `${formatUnits(preview.gas, nativeCurrency.decimals)} ${nativeCurrency.symbol}`
+                      : `${preview.gas.toString()} wei`}
+                  </dd>
+                </div>
+                {preview.target.toLowerCase() !== depositRecipient?.toLowerCase() && (
+                  <div>
+                    <dt>Transaction target</dt>
+                    <dd>{preview.target}</dd>
+                  </div>
+                )}
+              </>
+            )}
             <div>
               <dt>Funded wallet</dt>
               <dd>{payment.body.walletAddress}</dd>
@@ -169,9 +200,38 @@ export function PaymentStage({
               Recover this payment session
             </button>
           )}
+          {!payment.sessionId && !busy && error && (
+            <details>
+              <summary>Unable to recover?</summary>
+              <p>
+                Check your provider’s activity using reference {payment.key}. Clear this local
+                attempt only after confirming the purchase did not go through.
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={reconciled}
+                  onChange={(event) => setReconciled(event.target.checked)}
+                />{" "}
+                I checked with my provider
+              </label>
+              <button
+                type="button"
+                className="nx-secondary"
+                disabled={!reconciled}
+                onClick={onDiscard}
+              >
+                Clear this attempt
+              </button>
+            </details>
+          )}
           {settled && (
             <button type="button" className="nx-primary" disabled={busy} onClick={onDeposit}>
-              {busy ? "Waiting for wallet confirmation…" : "Confirm deposit in wallet"}
+              {busy
+                ? "Checking your wallet…"
+                : preview || payment.deposit
+                  ? "Confirm deposit in wallet"
+                  : "Review wallet deposit"}
             </button>
           )}
           {error && payment.sessionId && !settled && (
