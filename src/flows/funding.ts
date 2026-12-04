@@ -20,7 +20,7 @@ export function parseTokenAmount(text: string, decimals: number): bigint {
     throw new Error("The service returned invalid token precision. Refresh the token list.");
   }
   if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(amount)) throw new Error("Enter a positive token amount.");
-  if ((amount.split(".")[1]?.length ?? 0) > decimals) {
+  if ((amount.split(".")[1]?.replace(/0+$/, "").length ?? 0) > decimals) {
     throw new Error(`Enter at most ${decimals} decimal places for this token.`);
   }
   const value = parseUnits(amount.startsWith(".") ? `0${amount}` : amount, decimals);

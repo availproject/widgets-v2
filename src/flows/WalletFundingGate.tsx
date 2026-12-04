@@ -1,6 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { widgetError } from "../api/errors";
+import { assertDepositAmount } from "../compat/deposit-amount";
+import { assertDepositDecimals } from "../compat/deposit-units";
 import { type DirectOptions, prepareDirect } from "../execution/direct";
 import type { WalletAsset } from "../execution/wallet-asset";
 import { BalanceFreshness } from "../ui/BalanceFreshness";
@@ -17,7 +19,9 @@ export default function WalletFundingGate({
   const { account, provider, config, onBack } = props;
   const [useRoute, setUseRoute] = useState(false);
   const [error, setError] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(
+    config.route === "exactOut" ? (config.prefill?.amount ?? "") : "",
+  );
   const [preparing, setPreparing] = useState(false);
   const [direct, setDirect] = useState<{ options: DirectOptions; unit: WalletAsset }>();
   const active = useRef<AbortController | null>(null);
@@ -53,7 +57,9 @@ export default function WalletFundingGate({
     setError("");
     setPreparing(true);
     try {
+      assertDepositDecimals(source.decimals, config.destinationToken?.decimals);
       const amount = parseTokenAmount(text, source.decimals);
+      assertDepositAmount(amount, source.decimals, config.validation);
       const options = { account, provider, ...destination, amount };
       const plan = await prepareDirect({ ...options, signal });
       signal.throwIfAborted();
@@ -63,7 +69,11 @@ export default function WalletFundingGate({
         );
       setDirect({ options, unit: source });
     } catch (issue) {
-      if (!signal.aborted) setError(widgetError(issue));
+      if (!signal.aborted) {
+        const message = widgetError(issue);
+        setError(message);
+        props.onError?.(message);
+      }
     } finally {
       if (!signal.aborted) setPreparing(false);
       active.current = null;

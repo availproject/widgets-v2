@@ -52,7 +52,7 @@ renderToString(createElement(NexusWidget));`;
   await writeFile(
     typedConsumer,
     `import { createElement } from "react";
-import { NexusProvider, NexusWidget, type HostWallet, type WidgetConfig } from "@avail-project/widgets";
+import { NexusProvider, NexusWidget, useNexus, type HostWallet, type WidgetConfig, type NexusWidgetDepositConfig } from "@avail-project/widgets";
 
 const account = "0x1234567890123456789012345678901234567890";
 const config: WidgetConfig = {
@@ -66,6 +66,31 @@ const config: WidgetConfig = {
 };
 const provider: HostWallet = { request: async () => [] };
 createElement(NexusProvider, { provider, children: createElement(NexusWidget, { config }) });
+
+const documented = {
+  mode: "deposit",
+  destination: { chain: 8453, tokens: [{ address: account, symbol: "USDC", decimals: 6 }] },
+  depositAddress: account,
+  executeDeposit: (_symbol, tokenAddress, amount, _chain, _user) => ({
+    to: account, data: "0x1234", gas: 100000n,
+    tokenApproval: { toTokenAddress: tokenAddress, amount, spender: account },
+  }),
+  prefill: { amount: "10" }, validation: { minAmount: "1", maxAmount: "100" },
+  appearance: { appName: "Vault", heading: "Deposit", mode: "system" },
+  onConnect: async () => {},
+} satisfies NexusWidgetDepositConfig;
+
+function HostWidget() {
+  const { handleInit, handleDisconnect } = useNexus();
+  return createElement(NexusWidget, {
+    config: documented, connectedAddress: account, embed: false, defaultOpen: true,
+    onConnectClick: () => handleInit(provider), onClose: handleDisconnect,
+  });
+}
+createElement(NexusProvider, {
+  config: { network: "mainnet", identity: { clientId: "consumer" }, observability: { disableLogging: true } },
+  children: createElement(HostWidget),
+});
 `,
   );
   execFileSync(

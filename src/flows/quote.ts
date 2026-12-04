@@ -1,7 +1,10 @@
 import { encodeFunctionData, erc20Abi } from "viem";
 import type { IntentClient, Quote, QuoteRequest } from "../api/client";
-import type { WidgetConfig } from "../config";
+import { assertDepositAmount } from "../compat/deposit-amount";
+import { assertDepositDecimals } from "../compat/deposit-units";
+import type { ResolvedWidgetConfig } from "../config";
 import type { Address } from "../evm";
+import { callApproval } from "../execution/direct";
 import { sameToken } from "./funding";
 
 // The API accepts literal destination calldata and does not echo its decoded beneficiary.
@@ -59,9 +62,10 @@ function validateOutput(quote: Quote, request: QuoteRequest) {
 export async function requestDepositQuote(
   client: IntentClient,
   request: QuoteRequest,
-  config: WidgetConfig,
+  config: ResolvedWidgetConfig,
   account: Address,
   signal?: AbortSignal,
+  tokenDecimals?: number,
 ): Promise<Quote> {
   const dest = config.destination;
   if (
@@ -71,7 +75,21 @@ export async function requestDepositQuote(
   )
     throw new Error("The app's deposit destination changed. Start a new review.");
   const body = { ...request, sender: account, recipient: dest.recipient };
-  if (!dest.call) return validateOutput(await client.quote(body, signal), body);
+  const decimals = tokenDecimals ?? config.destinationToken?.decimals;
+  if (tokenDecimals !== undefined)
+    assertDepositDecimals(tokenDecimals, config.destinationToken?.decimals);
+  const checkAmount = (amount: bigint) => {
+    if (!config.validation) return;
+    if (decimals === undefined)
+      throw new Error("Verify the destination token precision before applying deposit limits.");
+    assertDepositAmount(amount, decimals, config.validation);
+  };
+  if (body.tradeType === "exactOutput") checkAmount(BigInt(body.output.amount ?? "0"));
+  if (!dest.call) {
+    const quote = validateOutput(await client.quote(body, signal), body);
+    if (body.tradeType === "exactInput") checkAmount(BigInt(quote.minAmountOut));
+    return quote;
+  }
   if (!dest.creditsBeneficiary)
     throw new Error(
       "This contract must explicitly credit the connected wallet. Deposit directly on the destination network.",
@@ -96,22 +114,29 @@ export async function requestDepositQuote(
       }));
   }
   if (amount <= 0n) throw new Error("The service could not guarantee a positive deposit amount.");
+  checkAmount(amount);
   const call = dest.call(amount, account);
   if (!call.data || call.data === "0x" || (call.value ?? 0n) !== 0n)
     throw new Error("This USDC deposit requires a contract call without a native token payment.");
-  const approval = encodeFunctionData({
-    abi: erc20Abi,
-    functionName: "approve",
-    args: [call.spender ?? call.to, amount],
-  });
+  const requested = callApproval(call, amount);
+  // Relay estimates destination gas. Its API does not accept a gas limit or prove native funding.
+  const calls = [{ to: call.to, data: call.data, value: "0" }];
+  if (requested) {
+    calls.unshift({
+      to: dest.token,
+      data: encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "approve",
+        args: [requested.spender, requested.amount],
+      }),
+      value: "0",
+    });
+  }
   const signed = validateOutput(
     await client.quote(
       {
         ...relay,
-        destinationCalls: [
-          { to: dest.token, data: approval, value: "0" },
-          { to: call.to, data: call.data, value: "0" },
-        ],
+        destinationCalls: calls,
       },
       signal,
     ),

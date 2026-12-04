@@ -1,5 +1,8 @@
-import { encodeFunctionData, erc20Abi, keccak256, stringToHex, zeroAddress } from "viem";
-import type { Address, Hex } from "../evm.js";
+import { encodeFunctionData, erc20Abi, keccak256, stringToHex } from "viem";
+import { type Address, type Hex, isNativeToken } from "../evm.js";
+
+export { isNativeToken } from "../evm.js";
+
 import { journal, type RecoveryOptions, sendConfirmed } from "./recovery.js";
 import {
   address,
@@ -14,6 +17,11 @@ import {
 
 export interface DirectCall extends Transaction {
   spender?: Address;
+  /** Null explicitly skips approval. An omitted value preserves the v3 contract-call convention. */
+  approval?: { spender: Address; amount: bigint } | null;
+}
+export function callApproval(call: DirectCall, amount: bigint) {
+  return call.approval === undefined ? { spender: call.spender ?? call.to, amount } : call.approval;
 }
 export interface DirectOptions extends WalletContext {
   chainId: number | string;
@@ -33,8 +41,6 @@ export class DirectError extends Error {
     super(message);
   }
 }
-export const isNativeToken = (token: string) =>
-  [zeroAddress, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"].includes(token.toLowerCase());
 function transaction(options: DirectOptions, amount: bigint): DirectCall {
   if (options.call) return options.call(amount, options.account);
   if (isNativeToken(options.token)) return { to: options.recipient, value: amount };
@@ -66,9 +72,15 @@ function approve(token: Address, spender: Address, amount: bigint) {
 }
 async function estimate(ctx: DirectOptions, tx: Transaction) {
   // A zero gas price in the simulation lets a native full-balance transfer be sized before reserving its fee.
-  return numberRpc(ctx, "eth_estimateGas", [
+  const estimated = await numberRpc(ctx, "eth_estimateGas", [
     { ...rpcTransaction(ctx.account, tx), gasPrice: "0x0" },
   ]);
+  if (tx.gas !== undefined && tx.gas < estimated)
+    throw new DirectError(
+      "estimate",
+      "The configured deposit gas limit is below the wallet estimate.",
+    );
+  return tx.gas ?? estimated;
 }
 async function feePrice(ctx: DirectOptions) {
   const price = await numberRpc(ctx, "eth_gasPrice");
@@ -99,28 +111,30 @@ async function planDirect(options: DirectOptions, fundingPending: boolean): Prom
   if (!fundingPending && tokenBalance < options.amount)
     throw new DirectError("token", "Your balance on the destination chain is too low.");
   const raw = transaction(options, options.amount);
-  const spender = raw.spender ?? raw.to;
-  const allowance =
-    !native && options.call
-      ? await readErc20(
-          options,
-          encodeFunctionData({
-            abi: erc20Abi,
-            functionName: "allowance",
-            args: [options.account, spender],
-          }),
-        )
-      : options.amount;
+  const requested = !native && options.call ? callApproval(raw, options.amount) : null;
+  const allowance = requested
+    ? await readErc20(
+        options,
+        encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [options.account, requested.spender],
+        }),
+      )
+    : 0n;
   const approval =
-    allowance < options.amount ? approve(options.token, spender, options.amount) : undefined;
+    requested && allowance < requested.amount
+      ? approve(options.token, requested.spender, requested.amount)
+      : undefined;
   const price = await feePrice(options);
   const approvalUnits = approval ? await estimate(options, approval) : 0n;
   let complete = true;
   let depositUnits: bigint;
   try {
     depositUnits = await estimate(options, raw);
-  } catch {
+  } catch (issue) {
     options.signal?.throwIfAborted();
+    if (issue instanceof DirectError) throw issue;
     const configuredLimit = raw.gas ?? options.gasLimit;
     if (configuredLimit && configuredLimit > 0n && (fundingPending || approval))
       depositUnits = configuredLimit;
@@ -198,6 +212,13 @@ export function directOperationId(options: DirectOptions) {
         tx.value ?? 0n,
         tx.data ?? "0x",
         tx.spender?.toLowerCase() ?? "",
+        ...(tx.approval === undefined
+          ? []
+          : [
+              tx.approval?.spender.toLowerCase() ?? "no-approval",
+              tx.approval?.amount ?? 0n,
+              tx.gas ?? 0n,
+            ]),
       ].join("|"),
     ),
   );
@@ -220,7 +241,12 @@ export function executeDirect(options: DirectOptions & RecoveryOptions) {
     }
     if (ledger.get("approval")) {
       const initial = transaction(options, options.amount);
-      const approved = approve(options.token, initial.spender ?? initial.to, options.amount);
+      const authorization = callApproval(initial, options.amount);
+      if (!authorization)
+        throw new Error(
+          "This deposit does not request the previously recorded token approval. Review the original transaction.",
+        );
+      const approved = approve(options.token, authorization.spender, authorization.amount);
       await sendConfirmed(
         options,
         options.chainId,

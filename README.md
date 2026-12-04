@@ -17,14 +17,15 @@ Configure an npm trusted publisher for `@avail-project/widgets` using the GitHub
 
 ## Configure a deposit
 
-Wrap the widget in the provider for the connected EVM wallet. Each provider owns its account state.
+The host owns wallet connection. Pass its connect handler in `config.onConnect` on the first render, even while the wallet is disconnected. When the user chooses **Connect wallet**, the widget calls that handler. Pass the EIP-1193 provider from the host’s wallet session to `NexusProvider` when it becomes available. The open deposit screen continues automatically.
 
 ```tsx
 import { NexusProvider, NexusWidget } from "@avail-project/widgets";
 
-<NexusProvider provider={walletProvider}>
+<NexusProvider provider={walletProvider /* undefined until connected */}>
   <NexusWidget config={{
     mode: "deposit",
+    onConnect: openWalletModal,
     route: "exactIn",
     clientId: publicClientId,
     title: "Deposit USDC",
@@ -40,3 +41,45 @@ For a contract, supply `destination.call(amount, account)` returning the call ta
 The wallet presents each approval, signature and transfer individually. The widget tracks routed deposits through the API. Direct and cash receipts are stored in the current browser for the connected account. Client IDs are public. Apps needing a secret API key should configure a server-side proxy.
 
 Regenerate the API types with `pnpm generate:api /path/to/nexus-intent-api.json`. The supplied OpenAPI declares the successful quote response, and other response projections follow the middleware. Feature branches add exact-input, exact-output and cash flows independently for review.
+
+## Published deposit configuration
+
+Existing deposit integrations can keep their fixed destination chain, accepted token list and transaction builder. The example below assumes the host owns the wallet session and exports its application-specific `buildDeposit` function. The widget can mount before the host has an address or provider.
+
+```tsx
+import { NexusProvider, NexusWidget, type NexusWidgetDepositConfig } from "@avail-project/widgets";
+
+const deposit = {
+  mode: "deposit",
+  route: "exactOutput",
+  destination: { chain: 8453, tokens: [{ address: usdcOnBase, symbol: "USDC", decimals: 6 }] },
+  depositAddress: vaultAddress,
+  executeDeposit: buildDeposit,
+  enableOnRamp: true,
+  prefill: { amount: "10" },
+  validation: { minAmount: "1", maxAmount: "1000" },
+  appearance: { heading: "Fund your vault", appName: "Vault", mode: "system" },
+} satisfies NexusWidgetDepositConfig;
+
+<NexusProvider provider={wallet.provider} config={{ network: "mainnet", identity: { clientId } }}>
+  <NexusWidget
+    connectedAddress={wallet.address}
+    config={{ ...deposit, onConnect: openWalletModal }}
+    onComplete={showReceipt}
+    onError={showError}
+  />
+</NexusProvider>
+```
+
+| Integration setting | Behavior |
+| --- | --- |
+| Wallet connection | The disconnected CTA invokes the first supplied callback in this order: `onConnectClick` prop, `onConnectWallet` prop, `config.onConnect`. The host supplies the provider prop or calls `useNexus().handleInit(provider)` inside the provider tree. `handleDisconnect()` clears an imperatively attached wallet. An optional `connectedAddress` must match the active EIP-1193 account. |
+| Deposit route and assets | The documented shape defaults to `exactOutput`. Use `exactInput` to spend specific amounts. Multiple destination tokens open a selector restricted to the configured list. The compact v3 shape continues to support `exactIn` and `exactOut`. |
+| Limits and prefill | Decimal strings use destination-token units. Exact-output prefill populates the amount field. Minimum and maximum apply to the reviewed deposit amount, including a routed exact-input contract call’s guaranteed amount. The widget checks the selected token’s precision against the funding source. |
+| Transaction builder | `executeDeposit(symbol, address, amount, chainId, user)` returns the call to the configured deposit contract, positive bigint gas and optional calldata, native value or token approval. The approval must use the selected ERC-20 and fit within the reviewed amount. Wallet execution uses the supplied gas. Relay estimates destination gas on routed calls. |
+| Funding | `enableOnRamp` enables the cash option. The documented configuration starts in the wallet flow when cash is disabled. Direct deposits use wallet RPC. Routed contract deposits require one supported USDC source, a verified minimum, zero native call value, and explicit `creditsBeneficiary: true` for a contract that credits the supplied user. |
+| Presentation | `theme` takes precedence over `appearance.mode`. Branding supports `heading`, `appName`, `appLogoURL` and `primaryColor`. The documented default is light. `embed={false}` enables a modal with controlled `open` / `onOpenChange` or uncontrolled `defaultOpen`. Its close button invokes `onClose`. |
+| Notifications and privacy | `onStart`, `onComplete(explorerUrl?)` and `onError(message)` notify the host about execution. A direct receipt URL is supplied when an HTTPS explorer is known. Documented integrations export telemetry only with an explicit client ID and configured collector. Provider-level `observability.disableLogging` disables widget diagnostics and telemetry. |
+| SDK and network | This build implements mainnet EVM deposits using the Intent API. A Wagmi host can pass its connector’s EIP-1193 provider to `handleInit`. Automatic Wagmi discovery, SDK methods, the shadcn installer, Send and Swap remain outside this package. |
+
+See the [provider guide](https://docs.availproject.org/docs/nexus/widgets), [exact-output configuration](https://docs.availproject.org/docs/nexus/widgets/deposit) and [exact-input configuration](https://docs.availproject.org/docs/nexus/widgets/deposit-exact-input).

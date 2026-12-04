@@ -6,6 +6,7 @@ import { activeIntentJournal } from "../execution/active-intent";
 import type { DirectOptions } from "../execution/direct";
 import { directOperationId, executeDirect } from "../execution/direct";
 import { withDirectHistory } from "../execution/local-history";
+import { receiptUrl } from "../execution/receipt-url";
 import { createRecoveryStore } from "../execution/recovery";
 import { runQuote, trackIntent } from "../execution/runner";
 import type { ExecutionStep } from "../execution/wallet";
@@ -42,6 +43,8 @@ export function DepositReview({
   onBack,
   onDone,
   onAction,
+  onError,
+  onComplete,
   onRefresh,
   catalog,
 }: ReviewProps) {
@@ -71,9 +74,8 @@ export function DepositReview({
     const base =
       catalog?.chains.find((entry) => entry.chainId === `EVM_${chain}`)?.explorerUrl ??
       (String(config.destination?.chainId) === chain ? config.destination?.explorerUrl : undefined);
-    return base
-      ? { href: `${base.replace(/\/+$/, "")}/tx/${hash}`, label: "View transaction" }
-      : undefined;
+    const href = receiptUrl(base, hash);
+    return href ? { href, label: "View transaction" } : undefined;
   }
   async function execute(trackOnly?: string) {
     if (active.current) return;
@@ -147,11 +149,10 @@ export function DepositReview({
         if (status.status === "fulfilled" || status.status === "expired")
           journal?.clear(quote.quoteId);
         if (status.status !== "fulfilled") {
-          setOutcome({
-            status: "failure",
-            message:
-              "The intent expired. Check each source transaction and its refund status in deposit history before sending funds again.",
-          });
+          const failure =
+            "The intent expired. Check each source transaction and its refund status in deposit history before sending funds again.";
+          setOutcome({ status: "failure", message: failure });
+          onError?.(failure);
           onAction("deposit.failed");
           return;
         }
@@ -165,9 +166,11 @@ export function DepositReview({
             : "The Intent API confirmed your deposit was fulfilled.",
         });
         onAction("deposit.confirmed");
+        onComplete?.(transactionLink(direct?.chainId, directHash)?.href);
       }
     } catch (e) {
       if (signal.aborted) return;
+      onError?.(widgetError(e));
       if (isWalletRejection(e)) {
         onAction("wallet.rejected");
         setRejections((n) => n + 1);

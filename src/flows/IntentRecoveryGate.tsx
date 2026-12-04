@@ -1,13 +1,13 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { IntentClient, IntentStatusResult } from "../api/client";
 import { ApiError, widgetError } from "../api/errors";
-import type { WidgetConfig } from "../config";
+import type { ResolvedWidgetConfig } from "../config";
 import { activeIntentJournal } from "../execution/active-intent";
 import { ScreenHeader } from "../ui/Screen";
 
 interface Props {
   enabled?: boolean;
-  config: WidgetConfig;
+  config: ResolvedWidgetConfig;
   account: string;
   client: IntentClient;
   onBack: () => void;

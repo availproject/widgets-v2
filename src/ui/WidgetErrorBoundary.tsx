@@ -3,6 +3,7 @@ import { Component, type ReactNode } from "react";
 interface BoundaryProps {
   children: ReactNode;
   onReturn(): void;
+  onError?(): void;
 }
 
 export class WidgetErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
@@ -10,6 +11,10 @@ export class WidgetErrorBoundary extends Component<BoundaryProps, { failed: bool
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
   }
 
   render() {
