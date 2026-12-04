@@ -168,7 +168,7 @@ async function executeQuote(options: RunOptions) {
   return result;
 }
 export function runQuote(options: RunOptions) {
-  return withWalletLock(options.provider, () => executeQuote(options));
+  return withWalletLock(options, () => executeQuote(options));
 }
 
 export async function trackIntent(

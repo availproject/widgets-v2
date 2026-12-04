@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createIntentClient } from "../src/api/client";
 import { executeDirect, prepareDirect } from "../src/execution/direct";
 import { type Checkpoint, journal, sendConfirmed } from "../src/execution/recovery";
-import type { WalletProvider } from "../src/execution/wallet";
+import { type WalletProvider, withWalletLock } from "../src/execution/wallet";
 
 const account: Address = "0x1111111111111111111111111111111111111111";
 const recipient: Address = "0x2222222222222222222222222222222222222222";
@@ -83,4 +83,30 @@ it("keeps the middleware base path and pairs route constraints as repeated param
   expect((input as URL).pathname).toBe("/middleware/api/v1/intent/chains");
   expect((input as URL).searchParams.getAll("sourceChain")).toEqual(["EVM_1", "EVM_10"]);
   expect(new Headers(init?.headers).get("x-nexus-surface")).toBe("nexus-widget");
+});
+
+it("rejects a second tab's confirmation without queuing it or opening a wallet popup", async () => {
+  const run = vi.fn(async () => "confirmed");
+  let heldElsewhere = true;
+  const request = vi.fn(
+    async (_name: string, _options: unknown, invoke: (lock: object | null) => unknown) =>
+      invoke(heldElsewhere ? null : {}),
+  );
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("navigator", { locks: { request } });
+  try {
+    const context = { provider: wallet(), account };
+    await expect(withWalletLock(context, run)).rejects.toThrow(/open wallet request/);
+    expect(run).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledWith(
+      expect.any(String),
+      { ifAvailable: true },
+      expect.any(Function),
+    );
+    heldElsewhere = false;
+    await expect(withWalletLock(context, run)).resolves.toBe("confirmed");
+    expect(run).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
