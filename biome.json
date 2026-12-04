@@ -12,6 +12,6 @@
   },
   "linter": {
     "enabled": true,
-    "rules": { "recommended": true, "suspicious": { "noConsole": "error" } }
+    "rules": { "preset": "recommended", "suspicious": { "noConsole": "error" } }
   }
 }

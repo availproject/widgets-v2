@@ -244,6 +244,7 @@
   white-space: nowrap;
   border: 0;
 }
+/* biome-ignore-start lint/complexity/noImportantStyles: honor reduced motion for every dynamically loaded flow. */
 @media (prefers-reduced-motion: reduce) {
   .nx-frame *,
   .nx-frame *::before,
@@ -253,3 +254,4 @@
     transition-duration: 0s !important;
   }
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: end reduced-motion override. */
