@@ -25,6 +25,8 @@ function Checkout({
   provider,
   client,
   onAction,
+  onError,
+  onComplete,
   onBack,
   destination,
   config,
@@ -82,8 +84,11 @@ function Checkout({
       chainId: String(destination.chainId),
       status: "failed",
     });
+    onError?.(
+      `The payment provider reported ${session.state.toLowerCase()}. Check the payment reference before trying again.`,
+    );
     onAction("onramp.failed");
-  }, [session, account, destination.chainId, onAction]);
+  }, [session, account, destination.chainId, onAction, onError]);
   const direct = (amount: bigint): DirectOptions => ({
     ...destination,
     provider,
@@ -120,7 +125,9 @@ function Checkout({
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(paymentError(reason) ?? widgetError(reason));
+        const message = paymentError(reason) ?? widgetError(reason);
+        setError(message);
+        onError?.(message);
         onAction(stage === "onramp" ? "onramp.failed" : "deposit.failed");
       }
     } finally {
@@ -133,6 +140,8 @@ function Checkout({
     store,
     persist,
     setPayment,
+    onComplete,
+    explorerUrl: destinationChain.value?.explorerUrl ?? destination.explorerUrl,
     account,
     destination,
     session,
@@ -230,13 +239,23 @@ export default function CashFlow(props: DepositFlowProps) {
         onDone={props.onBack}
       />
     );
-  const operation = directOperationId({
-    ...dest,
-    account: props.account,
-    provider: props.provider,
-    amount: 1n,
-    mode: "reserve-gas",
-  });
+  // The documented builder receives an actual deposit amount only. Its fixed target and asset
+  // identify a cash checkout before the payment provider quotes or settles an amount.
+  const operation = props.config.destinationToken
+    ? [
+        "host-deposit",
+        props.account.toLowerCase(),
+        dest.chainId,
+        dest.token.toLowerCase(),
+        dest.recipient.toLowerCase(),
+      ].join("/")
+    : directOperationId({
+        ...dest,
+        account: props.account,
+        provider: props.provider,
+        amount: 1n,
+        mode: "reserve-gas",
+      });
   const scope = keccak256(stringToHex([props.config.apiBaseUrl ?? "", operation].join("|")));
   return <Checkout key={scope} {...props} destination={dest} scope={scope} />;
 }
