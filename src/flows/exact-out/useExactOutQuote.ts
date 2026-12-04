@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { widgetError } from "../../api/errors";
+import { isWalletRejection, widgetError } from "../../api/errors";
 import type { Quote } from "../../api/types";
+import type { DirectOptions } from "../../execution/direct";
 import { parseTokenAmount } from "../funding";
 import { requestDepositQuote } from "../quote";
 import type { DepositFlowProps } from "../types";
 import type { FundingCatalog } from "../useFundingCatalog";
+import { hasDirectCandidate, verifyDirectFunding } from "./directFunding";
 import { assertSelectedFunding, buildExactOutputRequest, resolveSources } from "./fundingRequest";
 
 export function useExactOutQuote(
@@ -13,47 +15,68 @@ export function useExactOutQuote(
   text: string,
   sources?: readonly string[],
 ) {
-  const { config, account, client, onAction } = props;
+  const { config, account, provider, client, onAction } = props;
   const [quote, setQuote] = useState<Quote>();
+  const [direct, setDirect] = useState<DirectOptions>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [offerRoute, setOfferRoute] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const reset = useCallback(() => {
     controller.current?.abort();
     setBusy(false);
     setQuote(undefined);
+    setDirect(undefined);
     setError(undefined);
+    setOfferRoute(false);
   }, []);
   useEffect(() => () => controller.current?.abort(), []);
-  const request = useCallback(async () => {
-    reset();
-    const pending = new AbortController();
-    controller.current = pending;
-    const { signal } = pending;
-    setBusy(true);
-    try {
-      const destination = config.destination;
-      if (!destination) throw new Error("The app must configure a destination for this deposit.");
-      const amount = parseTokenAmount(text, catalog.token.decimals);
-      const selected = resolveSources(sources, catalog.balances);
-      const body = buildExactOutputRequest(
-        account,
-        destination.recipient,
-        catalog.token,
-        amount,
-        selected,
-      );
-      onAction("quote.requested");
-      const next = await requestDepositQuote(client, body, config, account, signal);
-      signal.throwIfAborted();
-      assertSelectedFunding(selected, next.input);
-      setQuote(next);
-      onAction("quote.ready");
-    } catch (issue) {
-      if (!signal.aborted) setError(widgetError(issue));
-    } finally {
-      if (!signal.aborted) setBusy(false);
-    }
-  }, [reset, config, text, catalog, sources, account, client, onAction]);
-  return { quote, busy, error, request, reset };
+  const request = useCallback(
+    async (routeOnly = false) => {
+      reset();
+      const pending = new AbortController();
+      controller.current = pending;
+      const { signal } = pending;
+      setBusy(true);
+      try {
+        const destination = config.destination;
+        if (!destination) throw new Error("The app must configure a destination for this deposit.");
+        const amount = parseTokenAmount(text, catalog.token.decimals);
+        const selected = resolveSources(sources, catalog.balances);
+        if (!routeOnly && hasDirectCandidate(catalog, amount, selected)) {
+          const options = { ...destination, account, provider, amount };
+          try {
+            await verifyDirectFunding({ ...options, signal });
+            signal.throwIfAborted();
+            setDirect(options);
+          } catch (issue) {
+            signal.throwIfAborted();
+            if (isWalletRejection(issue)) onAction("wallet.rejected");
+            setOfferRoute(!destination.call);
+            throw issue;
+          }
+          return;
+        }
+        const body = buildExactOutputRequest(
+          account,
+          destination.recipient,
+          catalog.token,
+          amount,
+          selected,
+        );
+        onAction("quote.requested");
+        const next = await requestDepositQuote(client, body, config, account, signal);
+        signal.throwIfAborted();
+        assertSelectedFunding(selected, next.input);
+        setQuote(next);
+        onAction("quote.ready");
+      } catch (issue) {
+        if (!signal.aborted) setError(widgetError(issue));
+      } finally {
+        if (!signal.aborted) setBusy(false);
+      }
+    },
+    [reset, config, text, catalog, sources, account, provider, client, onAction],
+  );
+  return { quote, direct, busy, error, offerRoute, request, reset };
 }
