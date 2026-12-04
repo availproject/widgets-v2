@@ -29,6 +29,7 @@ export function createObservations() {
       committed = false;
       add("widget_attempt_started");
     }
+    add("widget_action");
     if (
       ["quote.ready", "wallet.connected", "onramp.funded", "deposit.confirmed"].includes(action)
     ) {
@@ -49,14 +50,19 @@ export function createObservations() {
       (action === "deposit.confirmed" ||
         action === "deposit.failed" ||
         action === "onramp.failed" ||
-        (action === "cancel" && !committed))
+        ((action === "cancel" || action === "navigation.back") && !committed))
     ) {
       add(
         "widget_attempt_outcome",
-        action === "deposit.confirmed" ? "succeeded" : action === "cancel" ? "cancelled" : "failed",
+        action === "deposit.confirmed"
+          ? "succeeded"
+          : action === "cancel" || action === "navigation.back"
+            ? "cancelled"
+            : "failed",
       );
       attemptId = undefined;
     }
+    if (action === "navigation.back") attemptId = undefined;
     return records;
   };
 }
