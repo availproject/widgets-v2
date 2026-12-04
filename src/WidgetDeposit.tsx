@@ -28,6 +28,8 @@ import { useWallet } from "./NexusProvider";
 import type { NexusWidgetProps } from "./NexusWidget";
 import { observeFetch } from "./observability/requests";
 import { useTransport } from "./observability/useTransport";
+import { useStore } from "./store";
+import { DepositScreenMotion } from "./ui/DepositScreenMotion";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
@@ -67,20 +69,17 @@ export function WidgetDeposit({
   const [destinationPickerFor, setDestinationPickerFor] = useState<string>();
   const destinationOpener = useRef<HTMLElement | null>(null);
   const wallet = useWallet();
-  const [error, setError] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const connectionPending = useRef(false);
-  const canConnect = Boolean(config.onConnect || wallet.provider);
   const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
   const requireIdentity = documented || wallet.providerConfigured;
   const onAction = useTransport(
     requireIdentity && !identifiedHost ? undefined : config.telemetry,
     config.diagnostics,
+    wallet.config.observability.disableLogging,
   );
-  const clientId =
-    config.clientId ??
-    (documented || wallet.providerConfigured ? wallet.config.identity.clientId : "widgets-v3");
-  const flowConfig = useMemo(() => ({ ...config, clientId }), [config, clientId]);
+  const flowConfig = useMemo(
+    () => ({ ...config, apiBaseUrl: baseUrl, clientId }),
+    [config, baseUrl, clientId],
+  );
   const wrongAccount = Boolean(
     connectedAddress &&
       wallet.account &&
@@ -93,7 +92,7 @@ export function WidgetDeposit({
     try {
       return {
         client: createIntentClient({
-          baseUrl: config.apiBaseUrl,
+          baseUrl,
           fetch: onAction.request ? observeFetch(onAction.request) : undefined,
           clientId,
         }),
@@ -101,40 +100,41 @@ export function WidgetDeposit({
     } catch (e) {
       return { error: widgetError(e) };
     }
-  }, [config.apiBaseUrl, clientId, onAction]);
+  }, [baseUrl, clientId, onAction]);
   useEffect(() => {
     onAction("widget.opened");
   }, [onAction]);
   useEffect(() => {
     if (account) onAction("wallet.connected");
   }, [onAction, account]);
+  const priorAccount = useRef(account);
+  useEffect(() => navigation.invalidate, [navigation]);
+  useEffect(() => {
+    if (account) navigation.connected();
+    else if (priorAccount.current) navigation.navigate();
+    priorAccount.current = account;
+  }, [navigation, account]);
+  useEffect(() => {
+    if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
+  }, [method, config.onramp?.enabled, navigation]);
   const home = () => {
     onAction("navigation.back");
-    setError("");
-    setPage("home");
+    navigation.navigate("home", page === "history" ? method : undefined);
   };
-  const choose = (method: "wallet" | "cash") => {
-    onAction(method === "wallet" ? "wallet.selected" : "cash.selected");
-    onSelectMethod?.(method);
-    setPage(method);
-  };
-  const connect = async () => {
-    if (connectionPending.current || !canConnect) return;
-    connectionPending.current = true;
-    setConnecting(true);
-    setError("");
-    try {
-      if (config.onConnect) await config.onConnect();
-      else await wallet.connect();
-    } catch (e) {
-      onAction("wallet.connection.failed");
-      const message = widgetError(e);
-      setError(message);
-      reportError(message);
-    } finally {
-      connectionPending.current = false;
-      setConnecting(false);
-    }
+  const choose = (choice: FundingMethod) => {
+    void navigation.choose(
+      choice,
+      Boolean(account && wallet.provider),
+      config.onConnect,
+      (selected) => {
+        onAction(selected === "wallet" ? "wallet.selected" : "cash.selected");
+        notifyHost(onSelectMethod, selected);
+      },
+      (issue) => {
+        onAction("wallet.connection.failed");
+        reportError(issue);
+      },
+    );
   };
   const targetPage = fundingPage(page, Boolean(account && wallet.provider), config.onramp?.enabled);
   // A cold flow can suspend on its module. Commit the next screen when it is ready;
@@ -233,57 +233,35 @@ export function WidgetDeposit({
           onComplete: complete,
         }
       : undefined;
-  const routedScreen = (
-    initialFunding?: import("./flows/types").DepositFlowProps["initialFunding"],
-  ) =>
-    Flow !== undefined && flowProps ? (
-      <Flow {...flowProps} initialFunding={initialFunding} />
+  const fundingScreen =
+    account && wallet.provider && api.client ? (
+      <FundingHome {...homeProps} account={account} client={api.client} onHistory={openHistory} />
     ) : (
-      <section className="nx-panel">
-        <ScreenHeader title="Deposit" onBack={home} />
-        <p role="status">Routed funding is unavailable in this build.</p>
-      </section>
+      <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
     );
-  return (
-    <WidgetErrorBoundary
-      key={identity}
-      onReturn={home}
-      onError={() => {
-        onAction("widget.render.failed");
-        reportError("The deposit screen could not be displayed.");
-      }}
-    >
-      {page === "home" ? (
-        <>
-          {changeToken && (
-            <button type="button" className="nx-text-button" onClick={changeToken}>
-              Change deposit token
-            </button>
-          )}
-          <Home
-            title={config.title}
-            cashEnabled={config.onramp?.enabled}
-            onWallet={() => choose("wallet")}
-            onCash={() => choose("cash")}
-            onHistory={() => {
-              onAction("history.opened");
-              setPage("history");
-            }}
-          />
-        </>
-      ) : !api.client ||
-        !wallet.provider ||
-        !account ||
-        !flowProps ||
-        (!Flow && page !== "wallet") ? (
-        <section className="nx-panel">
-          <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
-          <p className="nx-muted" role="status">
-            {api.error ?? "This deposit option is unavailable in this build."}
-          </p>
-        </section>
-      ) : (
-        <Suspense fallback={<p role="status">Opening deposit…</p>}>
+  const screen = (
+    <Suspense fallback={fundingScreen}>
+      <WidgetErrorBoundary
+        key={identity}
+        onReturn={home}
+        onError={() => {
+          onAction("widget.render.failed");
+          reportError("The deposit screen could not be displayed.");
+        }}
+      >
+        {visiblePage === "home" ? (
+          fundingScreen
+        ) : !api.client || !wallet.provider || !account || !flowProps || !Flow ? (
+          <section className="nx-panel">
+            <ScreenHeader
+              title={page === "history" ? "Deposit history" : "Deposit"}
+              onBack={home}
+            />
+            <p className="nx-muted" role="status">
+              {api.error ?? "This deposit option is unavailable in this build."}
+            </p>
+          </section>
+        ) : (
           <IntentRecoveryGate
             enabled={visiblePage === "wallet"}
             config={flowConfig}
