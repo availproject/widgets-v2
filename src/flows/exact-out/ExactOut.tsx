@@ -1,23 +1,28 @@
 import { useEffect, useState } from "react";
 import { ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
-import { parseTokenAmount } from "../funding";
+import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
 import { AmountInput } from "./AmountInput";
 import styles from "./exact-out.css?inline";
 import { QuoteFunding } from "./QuoteFunding";
+import { SourcePicker } from "./SourcePicker";
 import { useExactOutQuote } from "./useExactOutQuote";
 
 function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: FundingCatalog }) {
   const { onAction, onBack } = props;
   const [text, setText] = useState("");
+  const [manual, setManual] = useState<string[]>();
+  const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
   const [requote, setRequote] = useState(false);
-  const { quote, busy, error, request, reset } = useExactOutQuote(props, catalog, text);
+  const { quote, busy, error, request, reset } = useExactOutQuote(props, catalog, text, manual);
+  const selected =
+    manual ?? quote?.input.map((leg) => assetId(leg.chainId, leg.tokenAddress)) ?? [];
   // Refresh a previously priced route after edits.
   useEffect(() => {
-    if (!requote || !text) return;
+    if (!requote || picker || !text || manual?.length === 0) return;
     try {
       parseTokenAmount(text, catalog.token.decimals);
     } catch {
@@ -28,9 +33,9 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
       void request();
     }, 400);
     return () => clearTimeout(timer);
-  }, [requote, text, catalog, request]);
+  }, [requote, text, picker, manual, catalog, request]);
   useEffect(() => {
-    if (!quote || review) return;
+    if (!quote || review || picker) return;
     const expiry = Number(quote.expiry) * 1000;
     if (!Number.isFinite(expiry) || expiry <= Date.now()) {
       reset();
@@ -44,7 +49,7 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
       Math.min(expiry - Date.now(), 2_147_483_647),
     );
     return () => clearTimeout(timer);
-  }, [quote, review, reset, request, onAction]);
+  }, [quote, review, picker, reset, request, onAction]);
   const invalidate = () => {
     setRequote((current) => current || Boolean(quote));
     reset();
@@ -64,6 +69,22 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
         onRefresh={() => {
           setReview(false);
           void request();
+        }}
+      />
+    );
+  }
+  if (picker) {
+    return (
+      <SourcePicker
+        catalog={catalog}
+        selected={selected}
+        onAction={onAction}
+        onBack={() => setPicker(false)}
+        onApply={(ids) => {
+          setManual(ids);
+          setPicker(false);
+          invalidate();
+          onAction("sources.changed");
         }}
       />
     );
@@ -95,6 +116,42 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
             invalidate();
           }}
         />
+        <div className="nx-funding-control">
+          <span className="nx-copy">
+            <strong>Funding assets</strong>
+            <small>
+              {manual === undefined ? "Selected automatically" : `${manual.length} selected`}
+            </small>
+          </span>
+          <button
+            type="button"
+            className="nx-text-button"
+            onClick={() => {
+              if (busy) reset();
+              setPicker(true);
+            }}
+          >
+            Change
+          </button>
+        </div>
+        {manual !== undefined && (
+          <button
+            type="button"
+            className="nx-text-button"
+            onClick={() => {
+              setManual(undefined);
+              invalidate();
+              onAction("sources.changed");
+            }}
+          >
+            Use automatic selection
+          </button>
+        )}
+        {manual?.length === 0 && (
+          <p className="nx-feedback" role="status">
+            Select a funding asset or use automatic selection.
+          </p>
+        )}
         {catalog.partialBalances && (
           <p className="nx-feedback" role="status">
             Some wallet balances could not be loaded. The quote will check available funding.
@@ -110,7 +167,9 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
           <button
             className="nx-primary"
             type="submit"
-            disabled={!text.trim() || busy || Boolean(quote && !quote.isExecutable)}
+            disabled={
+              !text.trim() || busy || manual?.length === 0 || Boolean(quote && !quote.isExecutable)
+            }
           >
             {busy
               ? "Checking funding…"
