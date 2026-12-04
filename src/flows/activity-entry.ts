@@ -1,2 +1,2 @@
-import type { DepositFlow } from "./types";
-export const activityFlow: DepositFlow | undefined = undefined;
+import { lazy } from "react";
+export const activityFlow = lazy(() => import("./Activity"));
