@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { ApiError } from "../src/api/errors";
 import { type CashAsset, type CashSession, createCashClient } from "../src/flows/cash/api";
 import { rawCashAmount, settledAmount } from "../src/flows/cash/model";
+import { paymentActions } from "../src/flows/cash/operations";
 import { definitiveCreationFailure } from "../src/flows/cash/recover";
 
 const account = "0x1111111111111111111111111111111111111111";
@@ -79,4 +80,45 @@ it("reuses the identical checkout body and UUID when the initial response is los
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("checks the host's token-unit limit before creating a cash checkout", async () => {
+  const api = createCashClient("https://example.invalid", "nexus-widgets");
+  const create = vi.spyOn(api, "create");
+  const request = {
+    countryCode: "IN",
+    sourceAmount: "500",
+    sourceCurrencyCode: "INR",
+    paymentMethodType: "UPI",
+    walletAddress: account,
+    destination: { chainId: asset.chainId, token: asset.token },
+  };
+  let attempt: Promise<void> = Promise.resolve();
+  const actions = paymentActions({
+    account,
+    api,
+    destination: { chainId: 8453, token: account, recipient: account },
+    selection: { request, asset },
+    config: { validation: { minAmount: "5" } },
+    store: { read: () => undefined, save: vi.fn(), clear: vi.fn() },
+    persist: vi.fn(),
+    setPayment: vi.fn(),
+    onAction: vi.fn(),
+    setStep: vi.fn(),
+    setPreview: vi.fn(),
+    direct: vi.fn(),
+    perform: (_stage, run) => {
+      attempt = run(new AbortController().signal);
+      return attempt;
+    },
+  });
+  actions.start({
+    ...request,
+    provider: "fixture",
+    destinationAmount: "4",
+    destinationCurrencyCode: asset.currencyCode,
+    fees: { total: "1" },
+  });
+  await expect(attempt).rejects.toThrow(/at least 5/);
+  expect(create).not.toHaveBeenCalled();
 });
