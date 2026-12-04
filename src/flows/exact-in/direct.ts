@@ -1,3 +1,5 @@
+import { assertDepositAmount } from "../../compat/deposit-amount";
+import { assertDepositDecimals } from "../../compat/deposit-units";
 import { type DirectOptions, prepareDirect } from "../../execution/direct";
 import { sameToken } from "../funding";
 import type { DepositFlowProps } from "../types";
@@ -29,6 +31,8 @@ export async function directExactIn(
     call: dest.call,
     gasLimit: dest.gasLimit,
   };
+  assertDepositDecimals(catalog.token.decimals, props.config.destinationToken?.decimals);
+  assertDepositAmount(direct.amount, catalog.token.decimals, props.config.validation);
   await prepareDirect({ ...direct, signal });
   return direct;
 }
