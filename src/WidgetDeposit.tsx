@@ -13,7 +13,6 @@ import { widgetError } from "./api/errors";
 import { notifyHost } from "./compat/host-events";
 import type { DepositDestinationToken, ResolvedWidgetConfig } from "./config.js";
 import type { WidgetAction } from "./diagnostics/actions";
-import { createWidgetLogger } from "./diagnostics/logger";
 import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
 import {
@@ -26,6 +25,7 @@ import { exactOutFlow } from "./flows/exact-out/entry";
 import { FundingHome } from "./flows/FundingHome";
 import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
+import type { NexusWidgetProps } from "./NexusWidget";
 import { observeFetch } from "./observability/requests";
 import { useTransport } from "./observability/useTransport";
 import { Home } from "./ui/Home";
@@ -69,28 +69,45 @@ export function WidgetDeposit({
   const wallet = useWallet();
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
-  const onAction = useTransport(config.telemetry);
+  const connectionPending = useRef(false);
+  const canConnect = Boolean(config.onConnect || wallet.provider);
+  const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
+  const requireIdentity = documented || wallet.providerConfigured;
+  const onAction = useTransport(
+    requireIdentity && !identifiedHost ? undefined : config.telemetry,
+    config.diagnostics,
+  );
+  const clientId =
+    config.clientId ??
+    (documented || wallet.providerConfigured ? wallet.config.identity.clientId : "widgets-v3");
+  const flowConfig = useMemo(() => ({ ...config, clientId }), [config, clientId]);
+  const wrongAccount = Boolean(
+    connectedAddress &&
+      wallet.account &&
+      wallet.account.toLowerCase() !== connectedAddress.toLowerCase(),
+  );
+  const account = wrongAccount ? undefined : wallet.account;
+  const reportError = useCallback((message: string) => notifyHost(onError, message), [onError]);
+  const complete = useCallback((url?: string) => notifyHost(onComplete, url), [onComplete]);
   const api = useMemo(() => {
     try {
       return {
         client: createIntentClient({
           baseUrl: config.apiBaseUrl,
           fetch: onAction.request ? observeFetch(onAction.request) : undefined,
-          clientId: config.clientId ?? "widgets-v3",
+          clientId,
         }),
       };
     } catch (e) {
       return { error: widgetError(e) };
     }
-  }, [config.apiBaseUrl, config.clientId, onAction]);
-  const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
+  }, [config.apiBaseUrl, clientId, onAction]);
   useEffect(() => {
     onAction("widget.opened");
-    log("info", "widget.opened");
-  }, [log, onAction]);
+  }, [onAction]);
   useEffect(() => {
-    if (wallet.account) onAction("wallet.connected");
-  }, [onAction, wallet.account]);
+    if (account) onAction("wallet.connected");
+  }, [onAction, account]);
   const home = () => {
     onAction("navigation.back");
     setError("");
@@ -111,7 +128,9 @@ export function WidgetDeposit({
       else await wallet.connect();
     } catch (e) {
       onAction("wallet.connection.failed");
-      setError(widgetError(e));
+      const message = widgetError(e);
+      setError(message);
+      reportError(message);
     } finally {
       connectionPending.current = false;
       setConnecting(false);
@@ -226,13 +245,21 @@ export function WidgetDeposit({
       </section>
     );
   return (
-    <WidgetFrame appearance={config.appearance}>
-      <WidgetErrorBoundary
-        key={identity}
-        onReturn={home}
-        onError={() => onAction("widget.render.failed")}
-      >
-        {page === "home" ? (
+    <WidgetErrorBoundary
+      key={identity}
+      onReturn={home}
+      onError={() => {
+        onAction("widget.render.failed");
+        reportError("The deposit screen could not be displayed.");
+      }}
+    >
+      {page === "home" ? (
+        <>
+          {changeToken && (
+            <button type="button" className="nx-text-button" onClick={changeToken}>
+              Change deposit token
+            </button>
+          )}
           <Home
             title={config.title}
             cashEnabled={config.onramp?.enabled}
