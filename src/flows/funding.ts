@@ -28,8 +28,12 @@ export function parseTokenAmount(text: string, decimals: number): bigint {
   return value;
 }
 
-export function sourceWarning(balance: Balance, chains: readonly Chain[]): string | undefined {
-  if (!balance.usable) return "This balance is unavailable for funding.";
+export function sourceWarning(
+  balance: Balance,
+  chains: readonly Chain[],
+  balancesStale = false,
+): string | undefined {
+  if (!balancesStale && !balance.usable) return "This balance is unavailable for funding.";
   const chain = chains.find((item) => item.chainId === balance.chainId);
   if (chain && !balance.providers.some((provider) => chain.asSource.includes(provider.id))) {
     return "No provider currently connects this asset to the destination.";
