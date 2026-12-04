@@ -1,0 +1,268 @@
+import {
+  type Address,
+  encodeFunctionData,
+  erc20Abi,
+  type Hex,
+  keccak256,
+  stringToHex,
+  zeroAddress,
+} from "viem";
+import { journal, type RecoveryOptions, sendConfirmed } from "./recovery";
+import {
+  address,
+  chainNumber,
+  rpcTransaction,
+  selectChain,
+  type Transaction,
+  verifyWallet,
+  type WalletContext,
+  withWalletLock,
+} from "./wallet";
+
+export interface DirectCall extends Transaction {
+  spender?: Address;
+}
+export interface DirectOptions extends WalletContext {
+  chainId: number | string;
+  token: Address;
+  recipient: Address;
+  amount: bigint;
+  call?: (amount: bigint, account: Address) => DirectCall;
+  mode?: "exact" | "reserve-gas";
+  /** An integrator-supplied gas limit when the pending funding/allowance prevents simulation. */
+  gasLimit?: bigint;
+}
+export class DirectError extends Error {
+  constructor(
+    readonly reason: "token" | "gas" | "estimate",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export const isNativeToken = (token: string) =>
+  [zeroAddress, "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"].includes(token.toLowerCase());
+function transaction(options: DirectOptions, amount: bigint): DirectCall {
+  if (options.call) return options.call(amount, options.account);
+  if (isNativeToken(options.token)) return { to: options.recipient, value: amount };
+  return {
+    to: options.token,
+    data: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "transfer",
+      args: [options.recipient, amount],
+    }),
+  };
+}
+async function numberRpc(
+  ctx: WalletContext,
+  method: string,
+  params: unknown[] = [],
+): Promise<bigint> {
+  ctx.signal?.throwIfAborted();
+  return BigInt(String(await ctx.provider.request({ method, params })));
+}
+async function readErc20(ctx: DirectOptions, data: Hex) {
+  return numberRpc(ctx, "eth_call", [{ to: ctx.token, data }, "latest"]);
+}
+function approve(token: Address, spender: Address, amount: bigint) {
+  return {
+    to: token,
+    data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] }),
+  };
+}
+async function estimate(ctx: DirectOptions, tx: Transaction) {
+  // A zero gas price in the simulation lets a native full-balance transfer be sized before reserving its fee.
+  return numberRpc(ctx, "eth_estimateGas", [
+    { ...rpcTransaction(ctx.account, tx), gasPrice: "0x0" },
+  ]);
+}
+async function feePrice(ctx: DirectOptions) {
+  const price = await numberRpc(ctx, "eth_gasPrice");
+  return price;
+}
+export interface DirectPlan {
+  amount: bigint;
+  requiredGas: bigint;
+  nativeBalance: bigint;
+  tokenBalance: bigint;
+  approval?: Transaction;
+  deposit: DirectCall;
+  needsApproval: boolean;
+  gasEstimateComplete: boolean;
+}
+async function planDirect(options: DirectOptions, fundingPending: boolean): Promise<DirectPlan> {
+  if (options.amount <= 0n) throw new DirectError("token", "Enter an amount above zero.");
+  address(options.recipient);
+  await selectChain(options, options.chainId);
+  const native = isNativeToken(options.token);
+  const nativeBalance = await numberRpc(options, "eth_getBalance", [options.account, "latest"]);
+  const tokenBalance = native
+    ? nativeBalance
+    : await readErc20(
+        options,
+        encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [options.account] }),
+      );
+  if (!fundingPending && tokenBalance < options.amount)
+    throw new DirectError("token", "Your balance on the destination chain is too low.");
+  const raw = transaction(options, options.amount);
+  const spender = raw.spender ?? raw.to;
+  const allowance =
+    !native && options.call
+      ? await readErc20(
+          options,
+          encodeFunctionData({
+            abi: erc20Abi,
+            functionName: "allowance",
+            args: [options.account, spender],
+          }),
+        )
+      : options.amount;
+  const approval =
+    allowance < options.amount ? approve(options.token, spender, options.amount) : undefined;
+  const price = await feePrice(options);
+  const approvalUnits = approval ? await estimate(options, approval) : 0n;
+  let complete = true;
+  let depositUnits: bigint;
+  try {
+    depositUnits = await estimate(options, raw);
+  } catch {
+    options.signal?.throwIfAborted();
+    const configuredLimit = raw.gas ?? options.gasLimit;
+    if (configuredLimit && configuredLimit > 0n && (fundingPending || approval))
+      depositUnits = configuredLimit;
+    else if (approval && !fundingPending) {
+      // The wallet cannot simulate a call that consumes an unconfirmed allowance.
+      // Re-estimate the deposit after approval before requesting the second signature.
+      complete = false;
+      depositUnits = 0n;
+    } else {
+      throw new DirectError(
+        "estimate",
+        fundingPending
+          ? "The wallet cannot estimate deposit gas before funding. The app must provide a deposit gas limit to continue."
+          : "The wallet could not simulate the deposit. Check the network and contract details.",
+      );
+    }
+  }
+  let requiredGas = (approvalUnits + depositUnits) * price;
+  let amount = options.amount;
+  let deposit = raw;
+  if (native && options.mode === "reserve-gas") {
+    amount -= requiredGas;
+    if (amount <= 0n)
+      throw new DirectError("gas", "The native payment does not cover its network fee.");
+    deposit = transaction(options, amount);
+    // Some contracts charge a different amount of gas for a different deposit size.
+    if (!fundingPending) {
+      const revised = (await estimate(options, deposit)) * price;
+      if (revised > requiredGas) {
+        requiredGas = revised;
+        amount = options.amount - requiredGas;
+        if (amount <= 0n)
+          throw new DirectError("gas", "The native payment does not cover its network fee.");
+        deposit = transaction(options, amount);
+        if ((await estimate(options, deposit)) * price > requiredGas)
+          throw new DirectError("estimate", "The network fee changed. Review the deposit again.");
+      }
+    }
+  }
+  const available = nativeBalance + (fundingPending && native ? options.amount : 0n);
+  if (available < requiredGas + (deposit.value ?? 0n)) {
+    throw new DirectError("gas", "Add native gas on the destination chain before continuing.");
+  }
+  await verifyWallet(options, options.chainId);
+  return {
+    amount,
+    requiredGas,
+    nativeBalance,
+    tokenBalance,
+    approval,
+    deposit,
+    needsApproval: Boolean(approval),
+    gasEstimateComplete: complete,
+  };
+}
+export function prepareDirect(options: DirectOptions) {
+  return planDirect(options, false);
+}
+/** Run before opening the onramp checkout, then prepare again against settled balances. */
+export function preflightFunding(options: DirectOptions) {
+  return planDirect(options, true);
+}
+export function directOperationId(options: DirectOptions) {
+  const tx = transaction(options, options.amount);
+  return keccak256(
+    stringToHex(
+      [
+        chainNumber(options.chainId),
+        options.account.toLowerCase(),
+        options.token.toLowerCase(),
+        options.recipient.toLowerCase(),
+        options.amount,
+        options.mode ?? "exact",
+        tx.to.toLowerCase(),
+        tx.value ?? 0n,
+        tx.data ?? "0x",
+        tx.spender?.toLowerCase() ?? "",
+      ].join("|"),
+    ),
+  );
+}
+export function executeDirect(options: DirectOptions & RecoveryOptions) {
+  return withWalletLock(options.provider, async () => {
+    const ledger = journal(directOperationId(options), options);
+    const step = { kind: "deposit", label: "Confirm your deposit" } as const;
+    // Receipt recovery must work even after the transfer has consumed the balance.
+    if (ledger.get("deposit")) {
+      return sendConfirmed(
+        options,
+        options.chainId,
+        transaction(options, options.amount),
+        step,
+        "deposit",
+        ledger,
+        options.onStep,
+      );
+    }
+    if (ledger.get("approval")) {
+      const initial = transaction(options, options.amount);
+      const approved = approve(options.token, initial.spender ?? initial.to, options.amount);
+      await sendConfirmed(
+        options,
+        options.chainId,
+        approved,
+        { kind: "approval", label: "Confirm token approval" },
+        "approval",
+        ledger,
+        options.onStep,
+      );
+    }
+    let plan = await prepareDirect(options);
+    if (plan.approval) {
+      await sendConfirmed(
+        options,
+        options.chainId,
+        plan.approval,
+        { kind: "approval", label: "Approve the deposit contract" },
+        "approval",
+        ledger,
+        options.onStep,
+      );
+      plan = await prepareDirect(options);
+      if (plan.approval)
+        throw new Error(
+          "The confirmed approval is insufficient. Check the token allowance in your wallet.",
+        );
+    }
+    return sendConfirmed(
+      options,
+      options.chainId,
+      plan.deposit,
+      step,
+      "deposit",
+      ledger,
+      options.onStep,
+    );
+  });
+}
