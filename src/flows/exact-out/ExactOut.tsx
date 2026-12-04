@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
+import { DepositAmountInput } from "../../ui/DepositAmountInput";
+import { DepositDestination } from "../../ui/DepositDestination";
 import { ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
-import { AmountInput } from "./AmountInput";
 import { hasDirectCandidate } from "./directFunding";
 import { ExactOutState } from "./ExactOutState";
 import styles from "./exact-out.css?inline";
@@ -110,17 +111,11 @@ function AmountForm({
       </>
     );
   }
-  const chainName =
-    catalog.chains.find((chain) => chain.chainId === catalog.token.chainId)?.name ??
-    catalog.token.chainId;
+  const chain = catalog.chains.find((item) => item.chainId === catalog.token.chainId);
   return (
     <section className="nx-panel">
       <style>{styles}</style>
-      <ScreenHeader
-        title="Deposit an exact amount"
-        description={`Receive ${catalog.token.symbol} on ${chainName}.`}
-        onBack={onBack}
-      />
+      <ScreenHeader title={`Deposit ${catalog.token.symbol}`} onBack={onBack} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -129,14 +124,21 @@ function AmountForm({
           else void request();
         }}
       >
-        <AmountInput
+        <DepositDestination
           symbol={catalog.token.symbol}
-          value={text}
-          onChange={(value) => {
-            setText(value);
-            invalidate();
-          }}
-        />
+          chainName={chain?.name ?? catalog.token.chainId}
+          tokenLogo={catalog.token.logo}
+          chainLogo={chain?.logo}
+        >
+          <DepositAmountInput
+            label="Amount to deposit"
+            value={text}
+            onChange={(value) => {
+              setText(value);
+              invalidate();
+            }}
+          />
+        </DepositDestination>
         <div className="nx-funding-control">
           <span className="nx-copy">
             <strong>Funding assets</strong>
