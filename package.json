@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build && tsc -p tsconfig.build.json",
     "test:package": "node scripts/test-package.mjs",
-    "verify:release": "pnpm typecheck && pnpm build && pnpm test:package"
+    "verify:release": "pnpm check:starter-ui && pnpm typecheck && pnpm build && pnpm test:package",
+    "check:starter-ui": "node scripts/check-starter-ui.mjs"
   },
   "devDependencies": {
     "@types/react": "19.2.14",
