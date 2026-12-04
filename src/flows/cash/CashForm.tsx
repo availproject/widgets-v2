@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { DepositAmountInput } from "../../ui/DepositAmountInput";
 import { ScreenHeader } from "../../ui/Screen";
 import type { DepositFlowProps } from "../types";
 import type { CashAsset, CashClient, CashRequest } from "./api";
@@ -81,6 +82,16 @@ export function CashForm({ api, destination, account, onBack, onReview }: FormPr
             });
         }}
       >
+        {method && (
+          <div className="nx-cash-amount">
+            <DepositAmountInput
+              label={`Amount in ${currency}`}
+              value={amount}
+              onChange={setAmount}
+              placeholder="0.00"
+            />
+          </div>
+        )}
         <div className="nx-cash-fields">
           <label>
             Country or region
@@ -117,28 +128,16 @@ export function CashForm({ api, destination, account, onBack, onReview }: FormPr
             </label>
           )}
           {method && (
-            <>
-              <label>
-                Amount in {currency}
-                <input
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                />
-              </label>
-              <label>
-                Payment method
-                <select value={method.method} onChange={(event) => setMethod(event.target.value)}>
-                  {methods.map((item) => (
-                    <option key={item.method} value={item.method}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
+            <label>
+              Payment method
+              <select value={method.method} onChange={(event) => setMethod(event.target.value)}>
+                {methods.map((item) => (
+                  <option key={item.method} value={item.method}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
         {(options.loading || routes.loading) && (
