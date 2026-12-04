@@ -1,14 +1,29 @@
 import type { Dispatch, SetStateAction } from "react";
-import { type DirectOptions, executeDirect, preflightFunding } from "../../execution/direct";
+import { formatUnits } from "viem";
+import {
+  type DirectOptions,
+  executeDirect,
+  preflightFunding,
+  prepareDirect,
+} from "../../execution/direct";
 import { recordLocalDeposit } from "../../execution/local-history";
 import type { ExecutionStep } from "../../execution/wallet";
 import type { DepositFlowProps } from "../types";
 import type { CashClient, CashQuote, CashSession } from "./api";
 import type { Selection } from "./CashForm";
 import { rawCashAmount, returnUrl, settledAmount } from "./model";
+import { definitiveCreationFailure } from "./recover";
 import type { Payment, paymentStore } from "./storage";
 
+export interface FundingPreview {
+  amount: string;
+  gas: bigint;
+  complete: boolean;
+  target: string;
+}
 interface Operations {
+  preview?: FundingPreview;
+  setPreview: (value: FundingPreview) => void;
   api: CashClient;
   store: ReturnType<typeof paymentStore>;
   persist: (payment: Payment) => void;
@@ -32,6 +47,8 @@ export function paymentActions({
   store,
   persist,
   setPayment,
+  preview,
+  setPreview,
   account,
   destination,
   session,
@@ -44,7 +61,16 @@ export function paymentActions({
   perform,
 }: Operations) {
   async function openSession(saved: Payment, signal: AbortSignal) {
-    const created = await api.create(saved.body, saved.key, signal);
+    let created: Awaited<ReturnType<typeof api.create>>;
+    try {
+      created = await api.create(saved.body, saved.key, signal);
+    } catch (reason) {
+      if (definitiveCreationFailure(reason)) {
+        store.clear();
+        setPayment(undefined);
+      }
+      throw reason;
+    }
     persist({ ...saved, sessionId: created.sessionId });
     recordLocalDeposit(account, {
       id: created.sessionId,
@@ -109,6 +135,16 @@ export function paymentActions({
           "The provider cannot verify the funded asset. Check the payment reference before depositing.",
         );
       const amount = settledAmount(session, fundedAsset, account);
+      if (!preview && !saved.deposit) {
+        const plan = await prepareDirect({ ...direct(amount), signal });
+        setPreview({
+          amount: `${formatUnits(plan.amount, fundedAsset.decimals)} ${fundedAsset.name}`,
+          gas: plan.requiredGas,
+          complete: plan.gasEstimateComplete,
+          target: plan.deposit.to,
+        });
+        return;
+      }
       let current = saved;
       onAction("deposit.started");
       const hash = await executeDirect({
@@ -138,7 +174,7 @@ export function paymentActions({
         kind: "cash",
         status: "confirmed",
         hash,
-        amountLabel: `${session.transaction?.destinationAmount} ${fundedAsset.name}`,
+        amountLabel: `Funded ${session.transaction?.destinationAmount} ${fundedAsset.name}`,
       });
       onAction("deposit.confirmed");
     });
