@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isWalletRejection, widgetError } from "../../api/errors";
 import type { Quote } from "../../api/types";
-import type { DirectOptions } from "../../execution/direct";
-import { parseTokenAmount } from "../funding";
+import { DirectError, type DirectOptions } from "../../execution/direct";
+import { assetId, parseTokenAmount } from "../funding";
 import { requestDepositQuote } from "../quote";
 import type { DepositFlowProps } from "../types";
 import type { FundingCatalog } from "../useFundingCatalog";
@@ -49,13 +49,28 @@ export function useExactOutQuote(
             await verifyDirectFunding({ ...options, signal });
             signal.throwIfAborted();
             setDirect(options);
+            return;
           } catch (issue) {
             signal.throwIfAborted();
             if (isWalletRejection(issue)) onAction("wallet.rejected");
-            setOfferRoute(!destination.call);
-            throw issue;
+            const target = assetId(catalog.token.chainId, catalog.token.address);
+            const otherFundingAllowed =
+              !selected ||
+              selected.some((asset) => assetId(asset.chainId, asset.address) !== target);
+            // A stale destination holding can suggest direct funding that the live wallet cannot cover.
+            // Keep the caller's permitted sources and ask the API for an executable route.
+            if (
+              !(
+                catalog.balancesStale &&
+                issue instanceof DirectError &&
+                issue.reason === "token" &&
+                otherFundingAllowed
+              )
+            ) {
+              setOfferRoute(!destination.call);
+              throw issue;
+            }
           }
-          return;
         }
         const body = buildExactOutputRequest(
           account,

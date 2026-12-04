@@ -14,7 +14,7 @@ export function hasDirectCandidate(
   if (selected && !selected.some(matches)) return false;
   const asset = catalog.balances.find(matches);
   return (
-    Boolean(asset && BigInt(asset.actualBalance) >= amount) ||
+    Boolean(asset && (catalog.balancesStale || BigInt(asset.actualBalance) >= amount)) ||
     catalog.partialBalances ||
     Boolean(selected?.length === 1 && selected.some(matches))
   );

@@ -64,6 +64,9 @@ describe("exact output funding", () => {
   it("does not override manual cross-chain funding with an available local balance", () => {
     expect(hasDirectCandidate(catalog, 1000001n)).toBe(true);
     expect(hasDirectCandidate(catalog, 1000002n)).toBe(false);
+    const stale = { ...catalog, balancesStale: true };
+    expect(hasDirectCandidate(stale, 1000002n)).toBe(true);
+    expect(hasDirectCandidate(stale, 1000002n, [alternative])).toBe(false);
     expect(hasDirectCandidate(catalog, 5n, [alternative])).toBe(false);
   });
 });
