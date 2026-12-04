@@ -3,6 +3,10 @@ import { createPortal } from "react-dom";
 import styles from "./widget.css?inline";
 
 export interface Appearance {
+  heading?: string;
+  appName?: string;
+  appLogoURL?: string;
+  mode?: "light" | "dark" | "system";
   theme?: "light" | "dark" | "system";
   primaryColor?: string;
   primaryForeground?: string;
@@ -28,9 +32,11 @@ function dimension(value: number | undefined, minimum: number) {
 export function WidgetFrame({
   appearance = {},
   children,
+  surface = "inline",
 }: {
   appearance?: Appearance;
   children: ReactNode;
+  surface?: "inline" | "launcher" | "overlay";
 }) {
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   const mount = useCallback((host: HTMLDivElement | null) => {
@@ -52,7 +58,8 @@ export function WidgetFrame({
             <section
               aria-label="Nexus deposit widget"
               className="nx-frame"
-              data-theme={appearance.theme ?? "system"}
+              data-theme={appearance.theme ?? appearance.mode ?? "system"}
+              data-surface={surface}
               style={style}
             >
               {children}

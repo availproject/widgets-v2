@@ -1,6 +1,7 @@
 import { createWidgetLogger, type WidgetDiagnostics } from "./diagnostics/logger";
 import { Home } from "./ui/Home";
-import { type Appearance, WidgetFrame } from "./ui/WidgetFrame";
+import type { Appearance } from "./ui/WidgetFrame";
+import { WidgetPresentation } from "./ui/WidgetPresentation";
 
 export interface WidgetConfig {
   title?: string;
@@ -10,21 +11,37 @@ export interface WidgetConfig {
 }
 export interface NexusWidgetProps {
   config?: WidgetConfig;
+  className?: string;
+  embed?: boolean;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
   onSelectMethod?: (method: "wallet" | "cash") => void;
 }
-export function NexusWidget({ config = {}, onSelectMethod }: NexusWidgetProps = {}) {
+export function NexusWidget({
+  config = {},
+  className,
+  onSelectMethod,
+  ...presentation
+}: NexusWidgetProps = {}) {
   const select = (method: "wallet" | "cash") => {
     createWidgetLogger(config.diagnostics)("debug", "widget.opened");
     onSelectMethod?.(method);
   };
-  return (
-    <WidgetFrame appearance={config.appearance}>
+  const content = (
+    <WidgetPresentation
+      {...presentation}
+      appearance={config.appearance}
+      launcherLabel={config.title}
+    >
       <Home
-        title={config.title}
+        title={config.title ?? config.appearance?.heading}
         cashEnabled={config.onramp?.enabled}
         onWallet={() => select("wallet")}
         onCash={() => select("cash")}
       />
-    </WidgetFrame>
+    </WidgetPresentation>
   );
+  return className ? <div className={className}>{content}</div> : content;
 }

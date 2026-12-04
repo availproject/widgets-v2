@@ -38,6 +38,65 @@
 .nx-frame[data-theme="dark"] {
   color-scheme: dark;
 }
+.nx-frame[data-surface="launcher"],
+.nx-frame[data-surface="overlay"] {
+  inline-size: auto;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.nx-frame .nx-launcher {
+  width: fit-content;
+  min-height: 44px;
+  padding-inline: 20px;
+}
+.nx-launcher[hidden] {
+  display: none;
+}
+.nx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(12 17 25 / 50%);
+  overscroll-behavior: contain;
+}
+.nx-dialog {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  min-inline-size: 0;
+  inline-size: min(100%, var(--nx-width, 432px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--nx-radius, 28px);
+  background: var(--shell);
+  color: var(--ink);
+  box-shadow: 0 16px 64px rgb(12 17 25 / 22%);
+}
+.nx-branding {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px 10px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.nx-branding img {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.nx-close {
+  margin-inline-start: auto;
+}
 @media (prefers-color-scheme: dark) {
   .nx-frame[data-theme="system"] {
     color-scheme: dark;
