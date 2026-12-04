@@ -1,10 +1,19 @@
 packages:
   - "."
+  - demo
 minimumReleaseAge: 1440
 trustPolicy: no-downgrade
 blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds:
   esbuild: false
+  # The demo has no need for AppKit's postinstall version notifier.
+  "@reown/appkit": false
+
 overrides:
-  ws: 8.23.1
+  "@types/node@22.7.5>undici-types": "6.29.1"
+  "pino>slow-redact": "0.3.1"
+  "@noble/curves@1.8.0": "1.9.7"
+  "@noble/hashes@1.7.0": "1.8.0"
+  "ws@>=8 <8.23.1": "8.23.1"
+  "@reown/appkit-wallet>zod": "4.6.7"
