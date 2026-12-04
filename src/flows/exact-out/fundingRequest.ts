@@ -39,3 +39,14 @@ export function resolveSources(
     return asset;
   });
 }
+
+export function assertSelectedFunding(
+  selected: readonly Balance[] | undefined,
+  used: readonly { chainId: string; tokenAddress: string }[],
+) {
+  if (!selected) return;
+  const allowed = new Set(selected.map((asset) => assetId(asset.chainId, asset.address)));
+  if (used.some((asset) => !allowed.has(assetId(asset.chainId, asset.tokenAddress)))) {
+    throw new Error("The quote uses a funding asset you did not select. Choose your assets again.");
+  }
+}

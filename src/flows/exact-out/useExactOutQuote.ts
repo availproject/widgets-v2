@@ -5,7 +5,7 @@ import { parseTokenAmount } from "../funding";
 import { requestDepositQuote } from "../quote";
 import type { DepositFlowProps } from "../types";
 import type { FundingCatalog } from "../useFundingCatalog";
-import { buildExactOutputRequest, resolveSources } from "./fundingRequest";
+import { assertSelectedFunding, buildExactOutputRequest, resolveSources } from "./fundingRequest";
 
 export function useExactOutQuote(
   props: DepositFlowProps,
@@ -46,6 +46,7 @@ export function useExactOutQuote(
       onAction("quote.requested");
       const next = await requestDepositQuote(client, body, config, account, signal);
       signal.throwIfAborted();
+      assertSelectedFunding(selected, next.input);
       setQuote(next);
       onAction("quote.ready");
     } catch (issue) {
