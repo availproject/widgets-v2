@@ -9,6 +9,9 @@ const supplyAbi = parseAbi([
   "function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode)",
 ]);
 
+// This public local-development account is displayed only while the demo has no signer.
+export const previewRecipient = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+
 export const examples = {
   base: "USDC to my wallet on Base",
   arbitrum: "USDC to my wallet on Arbitrum",
@@ -17,16 +20,20 @@ export const examples = {
 
 export function destination(
   example: keyof typeof examples,
-  account?: Address,
+  account: Address,
 ): WidgetConfig["destination"] {
-  if (!account) return undefined;
   switch (example) {
     case "base":
       return { chainId: 8453, token: baseUsdc, recipient: account };
     case "arbitrum":
       return { chainId: 42161, token: arbitrumUsdc, recipient: account };
-    case "aave":
+    case "aave": {
+      const measured = import.meta.env.VITE_AAVE_SUPPLY_GAS_LIMIT;
       return {
+        gasLimit:
+          typeof measured === "string" && /^[1-9]\d*$/.test(measured)
+            ? BigInt(measured)
+            : undefined,
         chainId: 8453,
         token: baseUsdc,
         recipient: account,
@@ -41,5 +48,6 @@ export function destination(
           }),
         }),
       };
+    }
   }
 }

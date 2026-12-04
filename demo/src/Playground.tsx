@@ -6,7 +6,7 @@ import {
 } from "@avail-project/widgets";
 import { useMemo, useState } from "react";
 import type { Address } from "viem";
-import { destination, examples } from "./examples";
+import { destination, examples, previewRecipient } from "./examples";
 
 type Theme = "light" | "dark" | "system";
 type Example = keyof typeof examples;
@@ -33,12 +33,12 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
       appearance: { theme, primaryColor: color },
       apiBaseUrl: import.meta.env.VITE_NEXUS_API_BASE_URL || undefined,
       clientId: import.meta.env.VITE_NEXUS_CLIENT_ID || undefined,
-      destination: destination(example, account),
+      destination: destination(example, account ?? previewRecipient),
       onConnect,
       onramp: {
         enabled: cash,
         clientSource: import.meta.env.VITE_ONRAMP_CLIENT_SOURCE || undefined,
-        returnUrl: location.origin + location.pathname,
+        returnUrl: new URL("/onramp/complete", location.origin).href,
       },
     }),
     [account, cash, color, example, onConnect, route, theme, title],
@@ -126,9 +126,14 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
           </div>
         </section>
         <section className="preview" aria-label="Live widget preview" data-theme={theme}>
-          <NexusProvider provider={provider}>
+          <NexusProvider provider={account ? provider : undefined}>
             <NexusWidget config={config} />
           </NexusProvider>
+          {!account && (
+            <p>
+              Preview recipient <code>{previewRecipient}</code>
+            </p>
+          )}
           <p>
             {onConnect
               ? "Mainnet demo. Confirmed wallet transactions use real funds."
