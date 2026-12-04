@@ -237,7 +237,14 @@ export function DepositReview({
         details={quote ? [{ label: "Intent ID", value: quote.quoteId }] : undefined}
         onDone={onDone ?? onBack}
         retryLabel="Check status"
-        onRetry={outcome.trackId ? () => void execute(outcome.trackId) : undefined}
+        onRetry={
+          outcome.trackId
+            ? () => {
+                onAction("retry");
+                void execute(outcome.trackId);
+              }
+            : undefined
+        }
       />
     );
   }
@@ -256,7 +263,10 @@ export function DepositReview({
         type="button"
         className="nx-primary"
         disabled={(!direct && !quote) || quote?.isExecutable === false}
-        onClick={() => void execute()}
+        onClick={() => {
+          if (message) onAction("retry");
+          void execute();
+        }}
       >
         Confirm deposit
       </button>

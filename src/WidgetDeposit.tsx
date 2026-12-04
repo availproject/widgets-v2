@@ -67,37 +67,36 @@ export function WidgetDeposit({
   const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
   useEffect(() => {
     onAction("widget.opened");
-    if (!disabled) log("info", "widget.opened");
-  }, [disabled, log, onAction]);
+    log("info", "widget.opened");
+  }, [log, onAction]);
   useEffect(() => {
-    if (account) onAction("wallet.connected");
-  }, [onAction, account]);
-  const priorAccount = useRef(account);
-  useEffect(() => navigation.invalidate, [navigation]);
-  useEffect(() => {
-    if (account) navigation.connected();
-    else if (priorAccount.current) navigation.navigate();
-    priorAccount.current = account;
-  }, [navigation, account]);
-  useEffect(() => {
-    if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
-  }, [method, config.onramp?.enabled, navigation]);
+    if (wallet.account) onAction("wallet.connected");
+  }, [onAction, wallet.account]);
   const home = () => {
-    navigation.navigate();
+    onAction("navigation.back");
+    setError("");
+    setPage("home");
   };
-  const choose = (choice: FundingMethod) => {
-    void navigation.choose(
-      choice,
-      Boolean(account && wallet.provider),
-      config.onConnect ?? (wallet.provider ? wallet.connect : undefined),
-      (selected) => {
-        onAction(selected === "wallet" ? "wallet.selected" : "cash.selected");
-        notifyHost(onSelectMethod, selected);
-      },
-      (issue) => {
-        reportError(issue);
-      },
-    );
+  const choose = (method: "wallet" | "cash") => {
+    onAction(method === "wallet" ? "wallet.selected" : "cash.selected");
+    onSelectMethod?.(method);
+    setPage(method);
+  };
+  const connect = async () => {
+    if (connectionPending.current || !canConnect) return;
+    connectionPending.current = true;
+    setConnecting(true);
+    setError("");
+    try {
+      if (config.onConnect) await config.onConnect();
+      else await wallet.connect();
+    } catch (e) {
+      onAction("wallet.connection.failed");
+      setError(widgetError(e));
+    } finally {
+      connectionPending.current = false;
+      setConnecting(false);
+    }
   };
   const visiblePage = fundingPage(
     page,
@@ -186,20 +185,25 @@ export function WidgetDeposit({
         <p role="status">Routed funding is unavailable in this build.</p>
       </section>
     );
-  const screen = (
-    <WidgetErrorBoundary
-      key={identity}
-      onReturn={home}
-      onError={() => {
-        reportError("The deposit screen could not be displayed.");
-      }}
-    >
-      {visiblePage === "home" ? (
-        account && wallet.provider && api.client ? (
-          <FundingHome key={identity} {...homeProps} account={account} client={api.client} />
-        ) : (
-          <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
-        )
+  return (
+    <WidgetFrame appearance={config.appearance}>
+      <WidgetErrorBoundary
+        key={identity}
+        onReturn={home}
+        onError={() => onAction("widget.render.failed")}
+      >
+        {page === "home" ? (
+          <Home
+            title={config.title}
+            cashEnabled={config.onramp?.enabled}
+            onWallet={() => choose("wallet")}
+            onCash={() => choose("cash")}
+            onHistory={() => {
+              onAction("history.opened");
+              setPage("history");
+            }}
+          />
+        </>
       ) : !api.client ||
         !wallet.provider ||
         !account ||
