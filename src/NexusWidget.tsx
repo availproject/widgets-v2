@@ -8,6 +8,7 @@ import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
 import { exactInFlow } from "./flows/exact-in/entry";
 import { exactOutFlow } from "./flows/exact-out/entry";
+import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
@@ -128,15 +129,24 @@ export function NexusWidget({
           </section>
         ) : (
           <Suspense fallback={<p role="status">Opening deposit…</p>}>
-            <Flow
+            <IntentRecoveryGate
               key={identity}
+              enabled={page === "wallet"}
               config={config}
-              client={api.client}
               account={wallet.account}
-              provider={wallet.provider}
+              client={api.client}
               onBack={home}
-              onAction={onAction}
-            />
+            >
+              <Flow
+                key={identity}
+                config={config}
+                client={api.client}
+                account={wallet.account}
+                provider={wallet.provider}
+                onBack={home}
+                onAction={onAction}
+              />
+            </IntentRecoveryGate>
           </Suspense>
         )}
       </WidgetErrorBoundary>

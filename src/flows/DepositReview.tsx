@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Quote } from "../api/client";
 import { isWalletRejection, widgetError } from "../api/errors";
+import { activeIntentJournal } from "../execution/active-intent";
 import type { DirectOptions } from "../execution/direct";
 import { directOperationId, executeDirect } from "../execution/direct";
 import { recordLocalDeposit } from "../execution/local-history";
@@ -27,6 +28,7 @@ interface Outcome {
   trackId?: string;
 }
 export function DepositReview({
+  config,
   quote,
   direct,
   client,
@@ -69,7 +71,9 @@ export function DepositReview({
     let tracking = trackOnly;
     let submitStarted = false;
     let directHash: `0x${string}` | undefined;
+    const journal = quote ? activeIntentJournal(config, account) : undefined;
     const onStep = (event: ExecutionStep) => {
+      if (quote) journal?.step(quote.quoteId, event);
       if (signal.aborted) return;
       if (event.kind === "submit") submitStarted = true;
       if (event.hash) hasWalletEffects.current = true;
@@ -116,6 +120,7 @@ export function DepositReview({
         store.clear();
       } else if (quote) {
         if (!tracking) {
+          journal?.begin(quote.quoteId);
           const submitted = await runQuote({ client, account, provider, quote, onStep, signal });
           tracking = submitted.quoteId;
           onAction("intent.submitted");
@@ -138,6 +143,8 @@ export function DepositReview({
           },
           signal,
         );
+        if (status.status === "fulfilled" || status.status === "expired")
+          journal?.clear(quote.quoteId);
         if (status.status !== "fulfilled") {
           setOutcome({
             status: "failure",
