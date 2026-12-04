@@ -1,0 +1,25 @@
+import type { Balance, QuoteRequest } from "../../api/client";
+import type { Destination } from "../../config";
+import { assetId, parseTokenAmount, sameToken } from "../funding";
+export type Amounts = Readonly<Record<string, string>>;
+export function inputSources(
+  amounts: Amounts,
+  balances: readonly Balance[],
+  destination: Destination,
+): NonNullable<QuoteRequest["input"]> {
+  const rows = Object.entries(amounts);
+  if (!rows.length) throw new Error("Select at least one funding asset.");
+  return rows.map(([id, text]) => {
+    const asset = balances.find((a) => assetId(a.chainId, a.address) === id);
+    if (!asset)
+      throw new Error("A selected asset is no longer available. Choose your funding assets again.");
+    const direct =
+      rows.length === 1 &&
+      asset.chainId === `EVM_${destination.chainId}` &&
+      sameToken(asset.address, destination.token);
+    const amount = parseTokenAmount(text, asset.decimals);
+    if (amount > BigInt(direct ? asset.actualBalance : asset.usableBalance))
+      throw new Error(`Lower the ${asset.symbol} amount or choose another funding asset.`);
+    return { chainId: asset.chainId, token: asset.address, amount: String(amount) };
+  });
+}
