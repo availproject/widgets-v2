@@ -60,6 +60,7 @@ export function useWalletBalance(
         source.invalidate(false, "You are offline. Reconnect to refresh the wallet balance.");
     };
     const unwatch = watchBalanceVisibility(refresh, offline);
+    const stopExpiry = source.watchExpiry(refresh);
     offline();
     if (provider.on && provider.removeListener) {
       provider.on("chainChanged", changeChain);
@@ -70,6 +71,7 @@ export function useWalletBalance(
     return () => {
       listening = false;
       unwatch();
+      stopExpiry();
       provider.removeListener?.("chainChanged", changeChain);
       provider.removeListener?.("accountsChanged", changeAccount);
       source.invalidate(false);
@@ -78,7 +80,7 @@ export function useWalletBalance(
   return {
     ...snapshot,
     refresh: () => {
-      if (canRefreshBalances()) void source.refresh(true);
+      if (enabled && canRefreshBalances()) void source.refresh(true);
     },
     invalidate: source.invalidate,
   };

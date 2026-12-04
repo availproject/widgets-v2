@@ -1,4 +1,5 @@
 import { widgetError } from "../api/errors";
+import { readBalanceWithDeadline } from "../balance-deadline";
 import type { Destination } from "../config";
 import type { WalletContext } from "../execution/wallet";
 import { type AssetUnit, readWalletAsset, type WalletAsset } from "../execution/wallet-asset";
@@ -19,8 +20,36 @@ export function createWalletBalance(wallet: WalletContext, destination?: Balance
   let pending: AbortController | undefined;
   let retryAt = 0;
   let unit: AssetUnit | undefined;
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+  let onExpiry: (() => void) | undefined;
+
+  function scheduleExpiry() {
+    clearTimeout(expiryTimer);
+    const snapshot = state.getSnapshot();
+    if (!onExpiry || snapshot.stale || snapshot.updatedAt === undefined) return;
+    const remaining = snapshot.updatedAt + BALANCE_FRESH_MS - Date.now();
+    expiryTimer = setTimeout(
+      () => {
+        const latest = state.getSnapshot();
+        if (latest.updatedAt !== snapshot.updatedAt || latest.stale) return;
+        state.set({ ...latest, stale: true });
+        onExpiry?.();
+      },
+      Math.max(0, remaining),
+    );
+  }
+
+  function watchExpiry(notify: () => void) {
+    onExpiry = notify;
+    scheduleExpiry();
+    return () => {
+      onExpiry = undefined;
+      clearTimeout(expiryTimer);
+    };
+  }
 
   function invalidate(discard: boolean, error?: string) {
+    clearTimeout(expiryTimer);
     pending?.abort();
     pending = undefined;
     retryAt = 0;
@@ -45,18 +74,23 @@ export function createWalletBalance(wallet: WalletContext, destination?: Balance
     pending = control;
     state.set({ ...previous, refreshing: true, stale: !fresh });
     try {
-      const asset = await readWalletAsset({ ...wallet, signal: control.signal }, destination, unit);
-      if (control.signal.aborted) return;
+      const asset = await readBalanceWithDeadline(control, () =>
+        readWalletAsset({ ...wallet, signal: control.signal }, destination, unit),
+      );
+      if (pending !== control || control.signal.aborted) return;
       if (asset) unit = { decimals: asset.decimals, symbol: asset.symbol };
       retryAt = 0;
       state.set({ asset, updatedAt: Date.now(), refreshing: false, stale: false });
+      scheduleExpiry();
     } catch (error) {
-      if (control.signal.aborted) return;
+      // Invalidation releases ownership; a deadline still belongs to this refresh.
+      if (pending !== control) return;
+      clearTimeout(expiryTimer);
       retryAt = Date.now() + BALANCE_RETRY_MS;
       state.set({ ...previous, error: widgetError(error), refreshing: false, stale: true });
     } finally {
       if (pending === control) pending = undefined;
     }
   }
-  return { state, refresh, invalidate };
+  return { state, refresh, invalidate, watchExpiry };
 }

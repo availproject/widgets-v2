@@ -5,6 +5,7 @@ import {
   createBalanceCache,
 } from "../src/api/balance-cache";
 import type { Balance } from "../src/api/types";
+import { BALANCE_TIMEOUT_MS } from "../src/balance-policy";
 
 const scope: BalanceScope = {
   baseUrl: "https://service.example/middleware/",
@@ -176,6 +177,7 @@ it("bounds unobserved scope retention and aborts a request after its last caller
   await cancelled;
   expect(fetcher.mock.calls[0][0].aborted).toBe(true);
   expect(cache.peek(scope).refreshing).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
   slow.resolve(complete);
   await slow.promise;
   expect(cache.peek(scope).data).toBeUndefined();
@@ -201,4 +203,53 @@ it("preserves forced invalidation across a failed refresh and settles shared cal
   expect(await original).toBe(offline);
   expect(offline).toMatchObject({ data: complete, stale: true, refreshing: false });
   slow.resolve(partial);
+});
+
+it("times out a stalled read, retains last good data and ignores its late result after retry", async () => {
+  const cache = createBalanceCache();
+  await cache.load(scope, async () => complete);
+  const slow = pending<BalancePayload>();
+  const fetcher = vi.fn((_signal: AbortSignal) => slow.promise);
+  const stalled = cache.load(scope, fetcher, { force: true });
+  const joined = cache.load(scope, fetcher);
+  await vi.advanceTimersByTimeAsync(BALANCE_TIMEOUT_MS);
+  const timedOut = await stalled;
+  expect(await joined).toBe(timedOut);
+  expect(fetcher.mock.calls[0][0].aborted).toBe(true);
+  expect(timedOut).toMatchObject({
+    data: complete,
+    stale: true,
+    refreshing: false,
+    updatedAt: 0,
+    error: { name: "TimeoutError" },
+  });
+  const recovered = await cache.load(scope, async () => complete, { force: true });
+  expect(recovered).toMatchObject({ stale: false, updatedAt: BALANCE_TIMEOUT_MS });
+  slow.resolve(partial);
+  await slow.promise;
+  expect(cache.peek(scope)).toBe(recovered);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  ["fractional actual balance", { actualBalance: "12.5" }],
+  ["negative usable balance", { usableBalance: "-1" }],
+  ["fractional precision", { decimals: 1.5 }],
+  ["unsupported precision", { decimals: 256 }],
+  ["missing provider list", { providers: null }],
+  ["malformed provider entry", { providers: [null] }],
+  ["malformed provider ID", { providers: [{ id: [] }] }],
+  ["invalid symbol", { symbol: {} }],
+] as const)("retains the last complete balance after receiving %s", async (_, change) => {
+  const cache = createBalanceCache();
+  await cache.load(scope, async () => complete);
+  for (const errored of [false, true]) {
+    const fetcher = async () => ({ balances: [{ ...asset, ...change }], errored });
+    const snapshot = await cache.load(scope, fetcher, { force: true });
+    expect(snapshot.data).toBe(complete);
+    expect(snapshot).toMatchObject({ updatedAt: 0, stale: true, partial: false });
+    expect(snapshot.error).toBeInstanceOf(Error);
+    const cold = await cache.load({ ...scope, account: "cold" }, fetcher, { force: true });
+    expect(cold.data).toBeUndefined();
+  }
 });
