@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { keccak256, stringToHex } from "viem";
 import { widgetError } from "../../api/errors";
 import { type DirectOptions, directOperationId } from "../../execution/direct";
+import { recordLocalDeposit } from "../../execution/local-history";
 import type { ExecutionStep } from "../../execution/wallet";
 import { Result } from "../../ui/Result";
 import type { DepositFlowProps } from "../types";
 import { createCashClient } from "./api";
 import { CashForm, type Selection } from "./CashForm";
 import { CashReview } from "./CashReview";
-import { paymentActions } from "./operations";
+import { type FundingPreview, paymentActions } from "./operations";
 import { PaymentStage } from "./PaymentStage";
+import { paymentError, recoverPayment } from "./recover";
 import { type Payment, paymentStore } from "./storage";
 import { useRequest } from "./useRequest";
 import { useSession } from "./useSession";
@@ -33,27 +35,51 @@ function Checkout({
     [config.apiBaseUrl, config.onramp?.clientSource],
   );
   const store = useMemo(() => paymentStore(scope), [scope]);
-  const [payment, setPayment] = useState<Payment>();
+  const [restored] = useState(() =>
+    recoverPayment(store.read, account, {
+      chainId: `EVM_${destination.chainId}`,
+      token: destination.token,
+    }),
+  );
+  const [payment, setPayment] = useState<Payment | undefined>(restored.payment);
   const [selection, setSelection] = useState<Selection>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<ExecutionStep>();
+  const [preview, setPreview] = useState<FundingPreview>();
   const active = useRef<AbortController | null>(null);
   const tracker = useSession(api, payment?.confirmed ? undefined : payment?.sessionId);
   const activeChain = payment?.asset.chainId;
-  const explorer = useRequest(
+  const destinationChain = useRequest(
     useMemo(
       () =>
         activeChain
           ? async (signal: AbortSignal) => {
               const chains = await client.getChains(undefined, signal);
-              return chains.find((chain) => chain.chainId === activeChain)?.explorerUrl;
+              return chains.find((chain) => chain.chainId === activeChain);
             }
           : undefined,
       [activeChain, client],
     ),
   );
   const { session } = tracker;
+  const failed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      !session ||
+      !["FAILED", "REFUNDED", "CANCELLED"].includes(session.state) ||
+      failed.current === session.sessionId
+    )
+      return;
+    failed.current = session.sessionId;
+    recordLocalDeposit(account, {
+      id: session.sessionId,
+      kind: "cash",
+      chainId: String(destination.chainId),
+      status: "failed",
+    });
+    onAction("onramp.failed");
+  }, [session, account, destination.chainId, onAction]);
   const direct = (amount: bigint): DirectOptions => ({
     ...destination,
     provider,
@@ -80,10 +106,24 @@ function Checkout({
     setBusy(true);
     setError(undefined);
     try {
-      await run(controller.signal);
+      if (navigator.locks) {
+        await navigator.locks.request(
+          `nexus-widget.cash.${scope}`,
+          { ifAvailable: true },
+          async (lock) => {
+            if (!lock)
+              throw new Error(
+                "This cash deposit is open in another tab. Finish the current step there.",
+              );
+            await run(controller.signal);
+          },
+        );
+      } else {
+        await run(controller.signal);
+      }
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(widgetError(reason));
+        setError(paymentError(reason) ?? widgetError(reason));
         onAction(stage === "onramp" ? "onramp.failed" : "deposit.failed");
       }
     } finally {
@@ -105,12 +145,25 @@ function Checkout({
     onAction,
     direct,
     setStep,
+    preview,
+    setPreview,
     perform,
   });
+  if (restored.error)
+    return (
+      <Result
+        status="failure"
+        title="Payment recovery unavailable"
+        message={restored.error}
+        onDone={onBack}
+      />
+    );
   if (payment) {
     return (
       <PaymentStage
-        explorerUrl={explorer.value}
+        explorerUrl={destinationChain.value?.explorerUrl}
+        preview={preview}
+        nativeCurrency={destinationChain.value?.nativeCurrency}
         depositRecipient={destination.recipient}
         payment={payment}
         session={session}
@@ -118,6 +171,12 @@ function Checkout({
         error={error ?? tracker.error}
         busy={busy}
         depositHash={payment.confirmed}
+        onDiscard={() => {
+          store.clear();
+          setPayment(undefined);
+          setSelection(undefined);
+          setError(undefined);
+        }}
         onRecover={() => void perform("onramp", (signal) => openSession(payment, signal))}
         onRetry={() => {
           onAction("retry");
