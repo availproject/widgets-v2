@@ -1,15 +1,25 @@
-import { createWidgetLogger, type WidgetDiagnostics } from "./diagnostics/logger";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { createIntentClient } from "./api/client";
+import { widgetError } from "./api/errors";
+import type { WidgetConfig } from "./config";
+import { createWidgetLogger } from "./diagnostics/logger";
+import { createTransport } from "./diagnostics/transport";
+import { activityFlow } from "./flows/activity-entry";
+import { cashFlow } from "./flows/cash/entry";
+import { exactInFlow } from "./flows/exact-in/entry";
+import { exactOutFlow } from "./flows/exact-out/entry";
+import { useWallet } from "./NexusProvider";
 import { Home } from "./ui/Home";
-import type { Appearance } from "./ui/WidgetFrame";
-import { WidgetPresentation } from "./ui/WidgetPresentation";
+import { ScreenHeader } from "./ui/Screen";
+import { WidgetFrame } from "./ui/WidgetFrame";
 
-export interface WidgetConfig {
-  title?: string;
-  appearance?: Appearance;
-  diagnostics?: WidgetDiagnostics;
-  onramp?: { enabled: boolean; clientSource?: string; returnUrl?: string };
-}
-export interface NexusWidgetProps {
+export type { WidgetConfig } from "./config";
+
+const initialConfig: WidgetConfig = {};
+export function NexusWidget({
+  config = initialConfig,
+  onSelectMethod,
+}: {
   config?: WidgetConfig;
   className?: string;
   embed?: boolean;
@@ -18,30 +28,113 @@ export interface NexusWidgetProps {
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
   onSelectMethod?: (method: "wallet" | "cash") => void;
-}
-export function NexusWidget({
-  config = {},
-  className,
-  onSelectMethod,
-  ...presentation
-}: NexusWidgetProps = {}) {
-  const select = (method: "wallet" | "cash") => {
-    createWidgetLogger(config.diagnostics)("debug", "widget.opened");
-    onSelectMethod?.(method);
+} = {}) {
+  const [page, setPage] = useState<"home" | "wallet" | "cash" | "history">("home");
+  const wallet = useWallet();
+  const [error, setError] = useState("");
+  const [connecting, setConnecting] = useState(false);
+  const api = useMemo(() => {
+    try {
+      return {
+        client: createIntentClient({
+          baseUrl: config.apiBaseUrl,
+          clientId: config.clientId ?? "widgets-v3",
+        }),
+      };
+    } catch (e) {
+      return { error: widgetError(e) };
+    }
+  }, [config.apiBaseUrl, config.clientId]);
+  const onAction = useMemo(() => createTransport(config.telemetry), [config.telemetry]);
+  const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
+  useEffect(() => {
+    onAction("widget.opened");
+    log("info", "widget.opened");
+  }, [log, onAction]);
+  const home = () => {
+    setError("");
+    setPage("home");
   };
-  const content = (
-    <WidgetPresentation
-      {...presentation}
-      appearance={config.appearance}
-      launcherLabel={config.title}
-    >
-      <Home
-        title={config.title ?? config.appearance?.heading}
-        cashEnabled={config.onramp?.enabled}
-        onWallet={() => select("wallet")}
-        onCash={() => select("cash")}
-      />
-    </WidgetPresentation>
+  const choose = (method: "wallet" | "cash") => {
+    onAction(method === "wallet" ? "wallet.selected" : "cash.selected");
+    onSelectMethod?.(method);
+    setPage(method);
+  };
+  const connect = async () => {
+    if (connecting) return;
+    setConnecting(true);
+    setError("");
+    try {
+      if (config.onConnect) await config.onConnect();
+      else await wallet.connect();
+    } catch (e) {
+      setError(widgetError(e));
+    } finally {
+      setConnecting(false);
+    }
+  };
+  const Flow =
+    page === "history"
+      ? activityFlow
+      : page === "cash"
+        ? cashFlow
+        : config.route === "exactOut"
+          ? exactOutFlow
+          : exactInFlow;
+  const dest = config.destination;
+  const identity = [
+    wallet.account,
+    page,
+    config.route,
+    dest?.chainId,
+    dest?.token,
+    dest?.recipient,
+    config.clientId,
+    config.apiBaseUrl,
+  ].join("/");
+  return (
+    <WidgetFrame appearance={config.appearance}>
+      {page === "home" ? (
+        <Home
+          title={config.title}
+          cashEnabled={config.onramp?.enabled}
+          onWallet={() => choose("wallet")}
+          onCash={() => choose("cash")}
+          onHistory={() => {
+            onAction("history.opened");
+            setPage("history");
+          }}
+        />
+      ) : !api.client || !wallet.provider || !wallet.account || !Flow ? (
+        <section className="nx-panel">
+          <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
+          <p role="status">
+            {api.error ??
+              (wallet.account && !Flow
+                ? "This deposit option is unavailable in this build."
+                : "Connect your wallet to continue.")}
+          </p>
+          {(error || wallet.error) && <p role="alert">{error || wallet.error}</p>}
+          {!wallet.account && (
+            <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
+              {connecting ? "Connecting…" : "Connect wallet"}
+            </button>
+          )}
+        </section>
+      ) : (
+        <Suspense fallback={<p role="status">Opening deposit…</p>}>
+          <Flow
+            key={identity}
+            config={config}
+            client={api.client}
+            account={wallet.account}
+            provider={wallet.provider}
+            onBack={home}
+            onAction={onAction}
+          />
+        </Suspense>
+      )}
+    </WidgetFrame>
   );
   return className ? <div className={className}>{content}</div> : content;
 }

@@ -1,0 +1,102 @@
+import { ApiError } from "./errors";
+import type {
+  Balance,
+  Chain,
+  HistoryPage,
+  IntentStatusResult,
+  Quote,
+  QuoteRequest,
+  SubmitRequest,
+  SubmitResult,
+  Token,
+} from "./types";
+
+export type * from "./types";
+
+export const mainnetMiddleware = "https://nexus-v2.mainnet.avail.so/middleware";
+export interface ClientConfig {
+  baseUrl?: string;
+  clientId: string;
+  fetch?: typeof fetch;
+}
+type Query = Record<string, string | number | readonly (string | number)[] | undefined>;
+
+export function createIntentClient(config: ClientConfig) {
+  const base = new URL(config.baseUrl ?? mainnetMiddleware);
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
+  if (base.protocol !== "https:" && !(loopback && base.protocol === "http:")) {
+    throw new Error("Use HTTPS for the middleware URL.");
+  }
+  if (!config.clientId.trim()) throw new Error("A public Nexus client ID is required.");
+  const request = async <T>(
+    path: string,
+    query?: Query,
+    body?: unknown,
+    signal?: AbortSignal,
+  ): Promise<T> => {
+    const url = new URL(base.href);
+    url.pathname = `${base.pathname.replace(/\/+$/, "")}/api/v1/intent/${path}`;
+    for (const [key, raw] of Object.entries(query ?? {})) {
+      if (raw === undefined) continue;
+      for (const value of Array.isArray(raw) ? raw : [raw])
+        url.searchParams.append(key, String(value));
+    }
+    const headers: Record<string, string> = {
+      "x-nexus-client-id": config.clientId,
+      "x-nexus-surface": "nexus-widget",
+    };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const response = await (config.fetch ?? fetch)(url, {
+      method: body === undefined ? "GET" : "POST",
+      headers,
+      signal,
+      credentials: "omit",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new ApiError(
+        response.status,
+        String(error?.code ?? "REQUEST_FAILED"),
+        typeof error?.message === "string"
+          ? error.message
+          : "The request failed. Review your selection and try again.",
+        typeof error?.errorId === "string" ? error.errorId : undefined,
+      );
+    }
+    return response.json() as Promise<T>;
+  };
+  return {
+    getChains: (query?: Query, signal?: AbortSignal) =>
+      request<Chain[]>("chains", query, undefined, signal),
+    getTokens: (query?: Query, signal?: AbortSignal) =>
+      request<{ tokens: Token[]; offset: number; limit: number; total: number }>(
+        "tokens",
+        query,
+        undefined,
+        signal,
+      ),
+    getBalances: (account: string, signal?: AbortSignal) =>
+      request<{ balances: Balance[]; errored: boolean }>(
+        `balances/${encodeURIComponent(account)}`,
+        undefined,
+        undefined,
+        signal,
+      ),
+    quote: (body: QuoteRequest, signal?: AbortSignal) =>
+      request<Quote>("quote", undefined, body, signal),
+    submit: (body: SubmitRequest, signal?: AbortSignal) =>
+      request<SubmitResult>("submit", undefined, body, signal),
+    status: (id: string, signal?: AbortSignal) =>
+      request<IntentStatusResult>(`status/${encodeURIComponent(id)}`, undefined, undefined, signal),
+    async history(account: string, offset = 0, limit = 20, signal?: AbortSignal) {
+      const query = { user: account, offset, limit };
+      const [nexus, external] = await Promise.all([
+        request<HistoryPage>("rffs", query, undefined, signal),
+        request<HistoryPage>("rffs-external", query, undefined, signal),
+      ]);
+      return { nexus, external };
+    },
+  };
+}
+export type IntentClient = ReturnType<typeof createIntentClient>;
