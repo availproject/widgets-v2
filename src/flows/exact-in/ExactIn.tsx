@@ -3,7 +3,9 @@ import { formatUnits } from "viem";
 import type { Quote } from "../../api/client";
 import { widgetError } from "../../api/errors";
 import { DirectError, type DirectOptions } from "../../execution/direct";
+import { AssetLogo } from "../../ui/AssetLogo";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
+import { DepositDestination } from "../../ui/DepositDestination";
 import { ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId } from "../funding";
@@ -134,42 +136,69 @@ function Form({
     assetId(catalog.token.chainId, catalog.token.address),
     catalog.balancesStale,
   );
+  const chain = catalog.chains.find((c) => c.chainId === catalog.token.chainId);
   return (
     <section className="nx-panel">
       <style>{css}</style>
-      <ScreenHeader
-        title="Deposit with Wallet"
-        onBack={props.onBack}
-        description={`Receive ${catalog.token.symbol} on ${catalog.chains.find((c) => c.chainId === catalog.token.chainId)?.name ?? catalog.token.chainId}.`}
+      <ScreenHeader title={`Deposit ${catalog.token.symbol}`} onBack={props.onBack} />
+      <DepositDestination
+        symbol={catalog.token.symbol}
+        tokenLogo={catalog.token.logo}
+        chainName={chain?.name ?? catalog.token.chainId}
+        chainLogo={chain?.logo}
       />
+      <fieldset className="nx-exact-in-spend">
+        <legend>Your spend</legend>
+        <div className="nx-spend-list">
+          {ids.map((id) => {
+            const asset = catalog.balances.find((a) => assetId(a.chainId, a.address) === id);
+            if (!asset) return null;
+            const network =
+              catalog.chains.find((c) => c.chainId === asset.chainId)?.name ?? asset.chainId;
+            return (
+              <label key={id} className="nx-spend-row">
+                <span className="nx-spend-asset">
+                  <AssetLogo label={asset.symbol} url={asset.logo} />
+                  <span className="nx-copy">
+                    <strong>{asset.symbol}</strong>
+                    <small>{network}</small>
+                  </span>
+                </span>
+                <input
+                  aria-label={`Amount of ${asset.symbol} on ${network}`}
+                  value={amounts[id]}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0.00"
+                  onChange={(e) => {
+                    setAmounts({ ...amounts, [id]: e.target.value });
+                    edit();
+                  }}
+                />
+                <small className="nx-spend-balance">
+                  Balance {formatUnits(BigInt(asset.actualBalance), asset.decimals)} {asset.symbol}
+                </small>
+              </label>
+            );
+          })}
+          <button type="button" className="nx-spend-select" onClick={() => setPick(true)}>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <circle cx="10" cy="10" r="8" />
+              <path d="M6.5 10h7M10 6.5v7" strokeLinecap="round" />
+            </svg>
+            {ids.length ? "Change funding assets" : "Select funding assets"}
+          </button>
+        </div>
+      </fieldset>
       {freshness}
-      {ids.map((id) => {
-        const a = catalog.balances.find((a) => assetId(a.chainId, a.address) === id);
-        if (!a) return null;
-        return (
-          <label key={id} className="nx-spend">
-            <span>
-              {a.symbol} · {catalog.chains.find((c) => c.chainId === a.chainId)?.name ?? a.chainId}
-            </span>
-            <input
-              value={amounts[id]}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              onChange={(e) => {
-                setAmounts({ ...amounts, [id]: e.target.value });
-                edit();
-              }}
-            />
-            <small>
-              Balance {formatUnits(BigInt(a.actualBalance), a.decimals)} {a.symbol}
-            </small>
-          </label>
-        );
-      })}
-      <button type="button" className="nx-secondary" onClick={() => setPick(true)}>
-        {ids.length ? "Change funding assets" : "Select funding assets"}
-      </button>
       {warning && <p role="status">{warning}</p>}
       {error && <p role="alert">{error}</p>}
       <button
