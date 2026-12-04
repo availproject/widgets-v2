@@ -7,6 +7,8 @@ export interface Payment {
   asset: CashAsset;
   body: SessionBody;
   sessionId?: string;
+  fundingHash?: Hex;
+  receivedLabel?: string;
   deposit?: Checkpoint;
   confirmed?: Hex;
 }
