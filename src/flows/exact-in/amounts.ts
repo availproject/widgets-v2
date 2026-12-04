@@ -6,6 +6,7 @@ export function inputSources(
   amounts: Amounts,
   balances: readonly Balance[],
   destination: Destination,
+  balancesStale = false,
 ): NonNullable<QuoteRequest["input"]> {
   const rows = Object.entries(amounts);
   if (!rows.length) throw new Error("Select at least one funding asset.");
@@ -18,7 +19,7 @@ export function inputSources(
       asset.chainId === `EVM_${destination.chainId}` &&
       sameToken(asset.address, destination.token);
     const amount = parseTokenAmount(text, asset.decimals);
-    if (amount > BigInt(direct ? asset.actualBalance : asset.usableBalance))
+    if (!balancesStale && amount > BigInt(direct ? asset.actualBalance : asset.usableBalance))
       throw new Error(`Lower the ${asset.symbol} amount or choose another funding asset.`);
     return { chainId: asset.chainId, token: asset.address, amount: String(amount) };
   });

@@ -57,7 +57,10 @@ export function FundingPicker({
               logoUrl: a.logo,
               address: a.address,
               balanceLabel: formatUnits(BigInt(a.actualBalance), a.decimals),
-              disabledReason: direct ? undefined : sourceWarning(a, catalog.chains),
+              disabledReason:
+                direct || selected.includes(assetId(a.chainId, a.address))
+                  ? undefined
+                  : sourceWarning(a, catalog.chains, catalog.balancesStale),
             };
           })}
         selected={selected}

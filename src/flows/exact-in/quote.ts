@@ -11,7 +11,7 @@ export async function quoteExactIn(
 ) {
   const dest = props.config.destination;
   if (!dest) throw new Error("Configure a deposit destination first.");
-  const selected = inputSources(amounts, catalog.balances, dest);
+  const selected = inputSources(amounts, catalog.balances, dest, catalog.balancesStale);
   const quote = await requestDepositQuote(
     props.client,
     {

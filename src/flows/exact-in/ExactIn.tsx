@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import type { Quote } from "../../api/client";
 import { widgetError } from "../../api/errors";
 import { DirectError, type DirectOptions } from "../../execution/direct";
+import { BalanceFreshness } from "../../ui/BalanceFreshness";
 import { ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId } from "../funding";
@@ -17,7 +18,15 @@ import { useEditedQuote } from "./useEditedQuote";
 import { Waiting } from "./Waiting";
 import { fundingWarning } from "./warning";
 
-function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCatalog }) {
+function Form({
+  props,
+  catalog,
+  freshness,
+}: {
+  props: DepositFlowProps;
+  catalog: FundingCatalog;
+  freshness: ReactNode;
+}) {
   const [amounts, setAmounts] = useState<Amounts>({});
   const [pick, setPick] = useState(false);
   const [quote, setQuote] = useState<Quote>();
@@ -99,25 +108,29 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
     );
   if (pick)
     return (
-      <FundingPicker
-        catalog={catalog}
-        ids={ids}
-        onChain={() => props.onAction("chain.selected")}
-        onBack={() => setPick(false)}
-        onApply={(rows) => {
-          setAmounts(Object.fromEntries(rows.map((id) => [id, amounts[id] ?? ""])));
-          setPick(false);
-          edit();
-          props.onAction("token.selected");
-          props.onAction("sources.changed");
-        }}
-      />
+      <>
+        {freshness}
+        <FundingPicker
+          catalog={catalog}
+          ids={ids}
+          onChain={() => props.onAction("chain.selected")}
+          onBack={() => setPick(false)}
+          onApply={(rows) => {
+            setAmounts(Object.fromEntries(rows.map((id) => [id, amounts[id] ?? ""])));
+            setPick(false);
+            edit();
+            props.onAction("token.selected");
+            props.onAction("sources.changed");
+          }}
+        />
+      </>
     );
   const warning = fundingWarning(
     ids,
     catalog.balances,
     catalog.chains,
     assetId(catalog.token.chainId, catalog.token.address),
+    catalog.balancesStale,
   );
   return (
     <section className="nx-panel">
@@ -127,11 +140,7 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
         onBack={props.onBack}
         description={`Receive ${catalog.token.symbol} on ${catalog.chains.find((c) => c.chainId === catalog.token.chainId)?.name ?? catalog.token.chainId}.`}
       />
-      {catalog.partialBalances && (
-        <p role="status">
-          Some balances could not be loaded. Check the selected wallet and network.
-        </p>
-      )}
+      {freshness}
       {ids.map((id) => {
         const a = catalog.balances.find((a) => assetId(a.chainId, a.address) === id);
         if (!a) return null;
@@ -178,11 +187,8 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
   );
 }
 export default function ExactIn(props: DepositFlowProps) {
-  const { catalog, error, retry } = useFundingCatalog(
-    props.client,
-    props.account,
-    props.config.destination,
-  );
+  const { catalog, error, retry, balanceStatus, refreshBalances, observeBalances } =
+    useFundingCatalog(props.client, props.account, props.config.destination);
   if (error)
     return (
       <section className="nx-panel">
@@ -194,5 +200,17 @@ export default function ExactIn(props: DepositFlowProps) {
       </section>
     );
   if (!catalog) return <Waiting onBack={props.onBack} />;
-  return <Form props={props} catalog={catalog} />;
+  return (
+    <Form
+      props={props}
+      catalog={catalog}
+      freshness={
+        <BalanceFreshness
+          status={balanceStatus}
+          onRefresh={refreshBalances}
+          onObserve={observeBalances}
+        />
+      }
+    />
+  );
 }
