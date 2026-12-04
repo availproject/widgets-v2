@@ -107,7 +107,7 @@ export function NexusWidget({
         }
       : undefined;
   const routedScreen =
-    Flow && flowProps ? (
+    Flow !== undefined && flowProps ? (
       <Flow {...flowProps} />
     ) : (
       <section className="nx-panel">
