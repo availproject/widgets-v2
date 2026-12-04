@@ -1,5 +1,5 @@
 import { mainnetMiddleware } from "../api/client";
-import type { WidgetConfig } from "../config";
+import type { ResolvedWidgetConfig } from "../config";
 import type { ExecutionStep } from "./wallet";
 
 export interface ActiveIntent {
@@ -8,7 +8,7 @@ export interface ActiveIntent {
   transactions: { kind: "approval" | "native"; chain: string; hash: string }[];
 }
 const hashPattern = /^0x[\da-f]{64}$/i;
-export function activeIntentJournal(config: WidgetConfig, account: string) {
+export function activeIntentJournal(config: ResolvedWidgetConfig, account: string) {
   const dest = config.destination;
   const parts = [
     location.origin,

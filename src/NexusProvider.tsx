@@ -1,75 +1,109 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
-import { isAddress } from "viem";
 import type { Address } from "./evm.js";
-import type { WalletProvider } from "./execution/wallet.js";
-import { createStore, useStore } from "./store";
+import { createHostSession, type HostWallet } from "./host-wallet.js";
+import { useStore } from "./store.js";
 
-export interface HostWallet extends WalletProvider {
-  on?: (event: string, listener: (...args: unknown[]) => void) => void;
-  removeListener?: (event: string, listener: (...args: unknown[]) => void) => void;
+export type { HostWallet } from "./host-wallet.js";
+
+export interface NexusProviderConfig {
+  network?: "mainnet";
+  identity?: { clientId?: string };
+  observability?: { disableLogging?: boolean };
 }
-interface WalletState {
+export interface NexusProviderProps {
+  provider?: HostWallet;
+  config?: NexusProviderConfig;
+  children: ReactNode;
+}
+
+function providerConfig(network?: string, clientId?: string, disableLogging = false) {
+  if (network !== undefined && network !== "mainnet")
+    throw new Error("This widget supports the mainnet Nexus network only.");
+  const hostname = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
+  const local =
+    /^(?:localhost|.*\.localhost|.*\.local|\[::1\]|(?:127|10|0)\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|\[(?:f[cd]|fe[89ab])[0-9a-f:]*\])$/.test(
+      hostname,
+    );
+  return {
+    network: "mainnet" as const,
+    identity: { clientId: clientId?.trim() || (!local && hostname) || "localhost" },
+    observability: { disableLogging },
+  };
+}
+
+const emptySession = createHostSession();
+const Context = createContext<
+  | {
+      session: ReturnType<typeof createHostSession>;
+      direct?: HostWallet;
+      configured: boolean;
+      explicitIdentity: boolean;
+      config: ReturnType<typeof providerConfig>;
+    }
+  | undefined
+>(undefined);
+
+export function NexusProvider({ provider, config, children }: NexusProviderProps) {
+  const session = useMemo(createHostSession, []);
+  const configured = config !== undefined;
+  const network = config?.network;
+  const clientId = config?.identity?.clientId;
+  const disableLogging = config?.observability?.disableLogging;
+  const value = useMemo(
+    () => ({
+      session,
+      direct: provider,
+      configured,
+      explicitIdentity: Boolean(clientId?.trim()),
+      config: providerConfig(network, clientId, disableLogging),
+    }),
+    [session, provider, configured, network, clientId, disableLogging],
+  );
+  useEffect(() => {
+    if (provider) void session.init(provider, undefined, true).catch(() => {});
+    return session.disconnect;
+  }, [provider, session]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export interface NexusWallet {
+  provider?: HostWallet;
+  /** Account reported by the wallet's EIP-1193 interface. */
   account?: Address;
   error?: string;
+  config: ReturnType<typeof providerConfig>;
+  providerConfigured: boolean;
+  explicitIdentity: boolean;
+  connect(): Promise<void>;
 }
-const emptyStore = createStore<WalletState>({});
-const Context = createContext<{ provider?: HostWallet; store: typeof emptyStore }>({
-  store: emptyStore,
-});
-function readAccount(accounts: unknown): WalletState {
-  return Array.isArray(accounts) &&
-    typeof accounts[0] === "string" &&
-    isAddress(accounts[0], { strict: false })
-    ? { account: accounts[0] }
-    : {};
-}
-export function NexusProvider({
-  provider,
-  children,
-}: {
-  provider?: HostWallet;
-  children: ReactNode;
-}) {
-  const wallet = useMemo(() => ({ provider, store: createStore<WalletState>({}) }), [provider]);
-  useEffect(() => {
-    if (!provider) return;
-    let active = true;
-    let revision = 0;
-    const changed = (accounts: unknown) => {
-      revision++;
-      if (active) wallet.store.set(readAccount(accounts));
-    };
-    const disconnected = () => changed([]);
-    provider.on?.("accountsChanged", changed);
-    provider.on?.("disconnect", disconnected);
-    provider
-      .request({ method: "eth_accounts" })
-      .then((accounts) => {
-        if (active && revision === 0) changed(accounts);
-      })
-      .catch(() => {
-        if (active && revision === 0)
-          wallet.store.set({
-            error: "The wallet could not provide an account. Reconnect to continue.",
-          });
-      });
-    return () => {
-      active = false;
-      provider.removeListener?.("accountsChanged", changed);
-      provider.removeListener?.("disconnect", disconnected);
-    };
-  }, [provider, wallet]);
-  return <Context.Provider value={wallet}>{children}</Context.Provider>;
-}
-export function useWallet() {
-  const { provider, store } = useContext(Context);
-  const state = useStore(store);
+export function useWallet(): NexusWallet {
+  const context = useContext(Context);
+  const session = context?.session ?? emptySession;
+  const state = useStore(session.state);
+  // Clear the previous account immediately on a host prop change, before effects run.
+  const current = context?.direct ? context.direct === state.provider : !state.fromProp;
   return {
-    ...state,
-    provider,
-    connect: async () => {
-      if (!provider) throw new Error("Connect your wallet in the host app first.");
-      store.set(readAccount(await provider.request({ method: "eth_requestAccounts" })));
-    },
+    provider: context?.direct ?? (current ? state.provider : undefined),
+    account: current ? state.account : undefined,
+    error: current ? state.error : undefined,
+    config: context?.config ?? providerConfig(),
+    providerConfigured: context?.configured ?? false,
+    explicitIdentity: context?.explicitIdentity ?? false,
+    connect: session.connect,
+  };
+}
+
+export interface NexusContextValue extends NexusWallet {
+  handleInit(provider: HostWallet, expectedAccount?: string): Promise<void>;
+  handleDisconnect(): void;
+}
+export function useNexus(): NexusContextValue {
+  const context = useContext(Context);
+  const wallet = useWallet();
+  if (!context) throw new Error("useNexus must be used within a NexusProvider.");
+  return {
+    ...wallet,
+    handleInit: context.session.init,
+    handleDisconnect: context.session.disconnect,
   };
 }
