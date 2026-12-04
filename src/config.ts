@@ -13,6 +13,8 @@ export interface Destination {
   /** Set only for a contract whose ABI explicitly credits the supplied beneficiary. */
   creditsBeneficiary?: boolean;
   gasLimit?: bigint;
+  /** HTTPS base URL of the destination block explorer, including for wallet-only receipts. */
+  explorerUrl?: string;
   /** Display unit for a native deposit without a catalog lookup. Defaults to base units. */
   nativeCurrency?: { symbol: string; decimals: number };
 }

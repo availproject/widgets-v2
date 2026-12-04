@@ -1,3 +1,5 @@
+import type { Hex } from "../evm";
+import { ReceiptHash } from "./ReceiptHash";
 import styles from "./result.css?inline";
 import { type ExplorerLink, ExternalLink, Icon } from "./Screen";
 
@@ -7,6 +9,7 @@ export interface ResultProps {
   message: string;
   details?: readonly { label: string; value: string }[];
   links?: readonly ExplorerLink[];
+  transactionHash?: Hex;
   onDone: () => void;
   onRetry?: () => void;
   retryLabel?: string;
@@ -24,6 +27,7 @@ export function Result({
   message,
   details = [],
   links = [],
+  transactionHash,
   onDone,
   onRetry,
   retryLabel = "Try again",
@@ -53,6 +57,7 @@ export function Result({
           ))}
         </dl>
       )}
+      {transactionHash && <ReceiptHash hash={transactionHash} />}
       {links.length > 0 && (
         <div className="nx-result-links">
           {links.map((link) => (

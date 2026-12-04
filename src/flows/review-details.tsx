@@ -3,6 +3,7 @@ import type { Quote } from "../api/client";
 import type { DirectOptions } from "../execution/direct";
 import type { AssetUnit } from "../execution/wallet-asset";
 import { sameToken } from "./funding";
+import { reviewedContract } from "./quote";
 import type { FundingCatalog } from "./useFundingCatalog";
 
 export function ReviewDetails({
@@ -45,11 +46,28 @@ export function ReviewDetails({
       </dl>
     );
   if (!quote) return null;
+  const target = reviewedContract(quote);
+  const destinationChain = catalog?.chains.find((chain) => chain.chainId === quote.output.chainId);
+  const recipient = `0x${quote.rff.recipient_address.slice(-40)}`;
   const output = (raw: string) => format(raw, quote.output.chainId, quote.output.tokenAddress);
   return (
     <>
       <dl>
-        <dt>You receive</dt>
+        <dt>Destination network</dt>
+        <dd>{destinationChain?.name ?? quote.output.chainId}</dd>
+        <dt>Recipient</dt>
+        <dd>{recipient}</dd>
+        <dt>Route provider</dt>
+        <dd>{quote.provider}</dd>
+        {target && (
+          <>
+            <dt>Deposit contract</dt>
+            <dd>{target.contract}</dd>
+            <dt>Beneficiary</dt>
+            <dd>{target.beneficiary}</dd>
+          </>
+        )}
+        <dt>Expected output</dt>
         <dd>{output(quote.output.amount)}</dd>
         <dt>Guaranteed minimum</dt>
         <dd>{output(quote.minAmountOut)}</dd>

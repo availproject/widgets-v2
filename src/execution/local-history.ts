@@ -1,4 +1,5 @@
 import type { Hex } from "../evm";
+import { chainNumber, type StepListener } from "./wallet";
 export interface LocalDeposit {
   id: string;
   kind: "direct" | "cash";
@@ -40,4 +41,24 @@ export function recordLocalDeposit(account: string, entry: Omit<LocalDeposit, "t
   } catch {
     /* The funded operation still has its wallet receipt when storage is unavailable. */
   }
+}
+
+/** Index the broadcast before notifying the screen, which can unmount during the wallet request. */
+export function withDirectHistory(
+  account: string,
+  chainId: number | string,
+  onStep: StepListener,
+): StepListener {
+  return (event) => {
+    if (event.kind === "deposit" && event.hash && event.state !== "waiting") {
+      recordLocalDeposit(account, {
+        id: event.hash,
+        hash: event.hash,
+        kind: "direct",
+        chainId: `EVM_${chainNumber(chainId)}`,
+        status: event.state === "complete" ? "confirmed" : "pending",
+      });
+    }
+    onStep(event);
+  };
 }
