@@ -1,0 +1,65 @@
+.nx-progress > li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-block: 13px;
+}
+.nx-list.nx-progress > li + li {
+  border: 0;
+}
+.nx-progress > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 40px;
+  bottom: -11px;
+  left: 12px;
+  width: 1px;
+  background: var(--line);
+}
+.nx-step-mark {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--muted);
+}
+[data-status="pending"] > .nx-step-mark::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+}
+[data-status="active"] > .nx-step-mark {
+  background: var(--accent-tint);
+}
+[data-status="active"] > .nx-step-mark::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent-text);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: nx-spin 800ms linear infinite;
+}
+[data-status="complete"] > .nx-step-mark {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--card));
+}
+[data-status="error"] > .nx-step-mark {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--card));
+}
+.nx-progress [data-status="pending"] {
+  color: var(--muted);
+}
+@keyframes nx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
