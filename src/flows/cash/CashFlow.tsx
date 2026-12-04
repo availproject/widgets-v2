@@ -88,13 +88,6 @@ function Checkout({
     mode: "reserve-gas",
   });
   useEffect(() => () => active.current?.abort(), []);
-  const funded = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (session?.state === "SETTLED" && funded.current !== session.sessionId) {
-      funded.current = session.sessionId;
-      onAction("onramp.funded");
-    }
-  }, [session, onAction]);
   function persist(value: Payment) {
     store.save(value);
     setPayment(value);
@@ -164,6 +157,9 @@ function Checkout({
         explorerUrl={destinationChain.value?.explorerUrl}
         preview={preview}
         nativeCurrency={destinationChain.value?.nativeCurrency}
+        landsAtWallet={
+          !destination.call && destination.recipient.toLowerCase() === account.toLowerCase()
+        }
         depositRecipient={destination.recipient}
         payment={payment}
         session={session}

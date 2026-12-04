@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { formatUnits } from "viem";
 import {
+  DirectError,
   type DirectOptions,
   executeDirect,
   preflightFunding,
@@ -11,11 +12,13 @@ import type { ExecutionStep } from "../../execution/wallet";
 import type { DepositFlowProps } from "../types";
 import type { CashClient, CashQuote, CashSession } from "./api";
 import type { Selection } from "./CashForm";
-import { rawCashAmount, returnUrl, settledAmount } from "./model";
+import { confirmedFunding } from "./funding";
+import { rawCashAmount, returnUrl } from "./model";
 import { definitiveCreationFailure } from "./recover";
 import type { Payment, paymentStore } from "./storage";
 
 export interface FundingPreview {
+  baseUnits: bigint;
   amount: string;
   gas: bigint;
   complete: boolean;
@@ -23,7 +26,7 @@ export interface FundingPreview {
 }
 interface Operations {
   preview?: FundingPreview;
-  setPreview: (value: FundingPreview) => void;
+  setPreview: (value: FundingPreview | undefined) => void;
   api: CashClient;
   store: ReturnType<typeof paymentStore>;
   persist: (payment: Payment) => void;
@@ -60,6 +63,8 @@ export function paymentActions({
   setStep,
   perform,
 }: Operations) {
+  const landsAtWallet =
+    !destination.call && destination.recipient.toLowerCase() === account.toLowerCase();
   async function openSession(saved: Payment, signal: AbortSignal) {
     let created: Awaited<ReturnType<typeof api.create>>;
     try {
@@ -93,10 +98,11 @@ export function paymentActions({
         quote.destinationCurrencyCode !== selection.asset.currencyCode
       )
         throw new Error("The payment quote changed its destination. Refresh prices.");
-      await preflightFunding({
-        ...direct(rawCashAmount(quote.destinationAmount, selection.asset.decimals)),
-        signal,
-      });
+      if (!landsAtWallet)
+        await preflightFunding({
+          ...direct(rawCashAmount(quote.destinationAmount, selection.asset.decimals)),
+          signal,
+        });
       const saved: Payment = {
         key: crypto.randomUUID(),
         asset: selection.asset,
@@ -114,7 +120,7 @@ export function paymentActions({
   function deposit() {
     if (!payment || !session || payment.confirmed) return;
     void perform("deposit", async (signal) => {
-      const saved = store.read();
+      let saved = store.read();
       if (!saved || saved.key !== payment.key)
         throw new Error("The payment changed in another tab. Reopen the widget.");
       if (saved.confirmed) {
@@ -123,21 +129,49 @@ export function paymentActions({
       }
       // Resolve decimals again from the provider after a reload. The browser record is only a
       // recovery pointer and must never determine the base-unit amount sent by the wallet.
-      const options = await api.options(saved.body.countryCode, signal);
+      const [options, latest] = await Promise.all([
+        api.options(saved.body.countryCode, signal),
+        api.status(session.sessionId, signal),
+      ]);
+      if (latest.sessionId !== saved.sessionId || latest.provider !== saved.body.provider)
+        throw new Error(
+          "The payment service returned a different session. Reopen the original payment.",
+        );
       const fundedAsset = options.selection?.cryptoCurrencies.find(
         (asset) =>
           asset.chainId === `EVM_${destination.chainId}` &&
           asset.token.toLowerCase() === destination.token.toLowerCase() &&
-          asset.currencyCode === session.transaction?.destinationCurrencyCode,
+          asset.currencyCode === latest.transaction?.destinationCurrencyCode,
       );
       if (!fundedAsset)
         throw new Error(
           "The provider cannot verify the funded asset. Check the payment reference before depositing.",
         );
-      const amount = settledAmount(session, fundedAsset, account);
-      if (!preview && !saved.deposit) {
+      const delivery = await confirmedFunding({ ...direct(0n), signal }, latest, fundedAsset);
+      const { amount } = delivery;
+      const receivedLabel = `${formatUnits(amount, fundedAsset.decimals)} ${fundedAsset.name}`;
+      if (saved.fundingHash !== delivery.hash) {
+        saved = { ...saved, fundingHash: delivery.hash, receivedLabel };
+        persist(saved);
+        onAction("onramp.funded");
+      }
+      if (landsAtWallet) {
+        persist({ ...saved, confirmed: delivery.hash });
+        recordLocalDeposit(account, {
+          id: session.sessionId,
+          chainId: fundedAsset.chainId,
+          kind: "cash",
+          status: "confirmed",
+          hash: delivery.hash,
+          amountLabel: receivedLabel,
+        });
+        onAction("deposit.confirmed");
+        return;
+      }
+      if (!preview && !saved.deposit?.transactions.deposit) {
         const plan = await prepareDirect({ ...direct(amount), signal });
         setPreview({
+          baseUnits: plan.amount,
           amount: `${formatUnits(plan.amount, fundedAsset.decimals)} ${fundedAsset.name}`,
           gas: plan.requiredGas,
           complete: plan.gasEstimateComplete,
@@ -151,6 +185,7 @@ export function paymentActions({
         ...direct(amount),
         signal,
         checkpoint: saved.deposit,
+        reviewedAmount: preview?.baseUnits,
         saveCheckpoint(snapshot) {
           current = { ...current, deposit: snapshot };
           persist(current);
@@ -166,6 +201,9 @@ export function paymentActions({
               hash: value.hash,
             });
         },
+      }).catch((reason) => {
+        if (reason instanceof DirectError && reason.reason === "estimate") setPreview(undefined);
+        throw reason;
       });
       persist({ ...current, confirmed: hash });
       recordLocalDeposit(account, {
@@ -174,7 +212,7 @@ export function paymentActions({
         kind: "cash",
         status: "confirmed",
         hash,
-        amountLabel: `Funded ${session.transaction?.destinationAmount} ${fundedAsset.name}`,
+        amountLabel: preview?.amount ?? receivedLabel,
       });
       onAction("deposit.confirmed");
     });
