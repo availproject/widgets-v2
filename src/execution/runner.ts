@@ -1,6 +1,7 @@
-import { type Abi, encodeFunctionData, getTypesForEIP712Domain, type Hex } from "viem";
+import { type Abi, encodeFunctionData, getTypesForEIP712Domain } from "viem";
 import type { IntentClient, IntentStatusResult, Quote, SubmitRequest } from "../api/client";
 import { ApiError } from "../api/errors";
+import type { Hex } from "../evm";
 import { createRecoveryStore, journal, type RecoveryOptions, sendConfirmed } from "./recovery";
 import {
   address,

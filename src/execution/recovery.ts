@@ -1,5 +1,5 @@
-import type { Hex } from "viem";
 import { isWalletRejection } from "../api/errors";
+import type { Hex } from "../evm";
 import {
   delay,
   type ExecutionStep,
