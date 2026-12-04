@@ -16,6 +16,7 @@ export interface WalletAsset extends AssetUnit {
 export async function readWalletAsset(
   wallet: WalletContext,
   destination: Pick<Destination, "chainId" | "token" | "nativeCurrency">,
+  knownUnit?: AssetUnit,
 ): Promise<WalletAsset | undefined> {
   const read = (method: string, params: readonly unknown[] = []) => {
     wallet.signal?.throwIfAborted();
@@ -38,9 +39,10 @@ export async function readWalletAsset(
           }),
         ),
       );
-  if (balance <= 0n) return;
-  let unit = destination.nativeCurrency ?? { decimals: 0, symbol: "native base units" };
-  if (!native) {
+  if (balance === 0n && !knownUnit) return;
+  let unit = knownUnit ??
+    destination.nativeCurrency ?? { decimals: 0, symbol: "native base units" };
+  if (!native && !knownUnit) {
     const [precision, name] = await Promise.all([
       call(encodeFunctionData({ abi: erc20Abi, functionName: "decimals" })),
       call(encodeFunctionData({ abi: erc20Abi, functionName: "symbol" })),
