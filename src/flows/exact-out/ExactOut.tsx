@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { BalanceFreshness } from "../../ui/BalanceFreshness";
 import { ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId, parseTokenAmount } from "../funding";
@@ -13,7 +14,15 @@ import { QuoteFunding } from "./QuoteFunding";
 import { SourcePicker } from "./SourcePicker";
 import { useExactOutQuote } from "./useExactOutQuote";
 
-function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: FundingCatalog }) {
+function AmountForm({
+  props,
+  catalog,
+  freshness,
+}: {
+  props: DepositFlowProps;
+  catalog: FundingCatalog;
+  freshness: ReactNode;
+}) {
   const { onAction, onBack } = props;
   const [text, setText] = useState("");
   const [manual, setManual] = useState<string[]>();
@@ -84,18 +93,21 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
   }
   if (picker) {
     return (
-      <SourcePicker
-        catalog={catalog}
-        selected={selected}
-        onAction={onAction}
-        onBack={() => setPicker(false)}
-        onApply={(ids) => {
-          setManual(ids);
-          setPicker(false);
-          invalidate();
-          onAction("sources.changed");
-        }}
-      />
+      <>
+        {freshness}
+        <SourcePicker
+          catalog={catalog}
+          selected={selected}
+          onAction={onAction}
+          onBack={() => setPicker(false)}
+          onApply={(ids) => {
+            setManual(ids);
+            setPicker(false);
+            invalidate();
+            onAction("sources.changed");
+          }}
+        />
+      </>
     );
   }
   const chainName =
@@ -161,11 +173,7 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
             Select a funding asset or use automatic selection.
           </p>
         )}
-        {catalog.partialBalances && (
-          <p className="nx-feedback" role="status">
-            Some wallet balances could not be loaded. The quote will check available funding.
-          </p>
-        )}
+        {freshness}
         {quote && <QuoteFunding quote={quote} balances={catalog.balances} />}
         {busy && (
           <p className="nx-feedback nx-muted" role="status">
@@ -205,11 +213,8 @@ function AmountForm({ props, catalog }: { props: DepositFlowProps; catalog: Fund
 }
 
 export default function ExactOut(props: DepositFlowProps) {
-  const { catalog, error, retry } = useFundingCatalog(
-    props.client,
-    props.account,
-    props.config.destination,
-  );
+  const { catalog, error, retry, balanceStatus, refreshBalances, observeBalances } =
+    useFundingCatalog(props.client, props.account, props.config.destination);
   if (!catalog)
     return (
       <ExactOutState
@@ -226,5 +231,18 @@ export default function ExactOut(props: DepositFlowProps) {
     destination?.token,
     destination?.recipient,
   ].join(":");
-  return <AmountForm key={sessionKey} props={props} catalog={catalog} />;
+  return (
+    <AmountForm
+      key={sessionKey}
+      props={props}
+      catalog={catalog}
+      freshness={
+        <BalanceFreshness
+          status={balanceStatus}
+          onRefresh={refreshBalances}
+          onObserve={observeBalances}
+        />
+      }
+    />
+  );
 }

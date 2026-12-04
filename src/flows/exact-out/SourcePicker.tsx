@@ -60,7 +60,9 @@ export function SourcePicker({
           catalog.chains.find((chain) => chain.chainId === asset.chainId)?.name ?? asset.chainId,
         balanceLabel: formatUnits(BigInt(asset.usableBalance), asset.decimals),
         disabledReason:
-          ids.includes(id) || local ? undefined : sourceWarning(asset, catalog.chains),
+          ids.includes(id) || local
+            ? undefined
+            : sourceWarning(asset, catalog.chains, catalog.balancesStale),
       };
     });
   return (
