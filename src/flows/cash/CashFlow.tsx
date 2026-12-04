@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keccak256, stringToHex } from "viem";
 import { widgetError } from "../../api/errors";
-import { type DirectOptions, directOperationId } from "../../execution/direct";
+import { type DirectOptions, directOperationId, isNativeToken } from "../../execution/direct";
 import { recordLocalDeposit } from "../../execution/local-history";
 import type { ExecutionStep } from "../../execution/wallet";
 import { Result } from "../../ui/Result";
@@ -34,7 +34,11 @@ function Checkout({
     () => createCashClient(config.apiBaseUrl, config.onramp?.clientSource),
     [config.apiBaseUrl, config.onramp?.clientSource],
   );
-  const store = useMemo(() => paymentStore(scope), [scope]);
+  const walletNativePayout =
+    !destination.call &&
+    destination.recipient.toLowerCase() === account.toLowerCase() &&
+    isNativeToken(destination.token);
+  const store = useMemo(() => paymentStore(scope, walletNativePayout), [scope, walletNativePayout]);
   const [restored] = useState(() =>
     recoverPayment(store.read, account, {
       chainId: `EVM_${destination.chainId}`,

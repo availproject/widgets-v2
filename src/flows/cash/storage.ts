@@ -8,11 +8,12 @@ export interface Payment {
   body: SessionBody;
   sessionId?: string;
   fundingHash?: Hex;
+  directNativeReceipt?: boolean;
   receivedLabel?: string;
   deposit?: Checkpoint;
   confirmed?: Hex;
 }
-export function paymentStore(scope: string) {
+export function paymentStore(scope: string, requireDirectNativeReceipt = false) {
   const key = `nexus-widget.v3.cash.${scope}`;
   return {
     read(): Payment | undefined {
@@ -24,8 +25,19 @@ export function paymentStore(scope: string) {
           typeof parsed.key === "string" &&
           parsed.body?.destination &&
           parsed.asset?.currencyCode
-        )
+        ) {
+          // Older wallet-destination records may have inferred a native payment from
+          // its block. Reopen receipt review without issuing another transaction.
+          if (requireDirectNativeReceipt && !parsed.directNativeReceipt && parsed.fundingHash) {
+            return {
+              ...parsed,
+              fundingHash: undefined,
+              receivedLabel: undefined,
+              confirmed: undefined,
+            };
+          }
           return parsed;
+        }
       } catch {
         /* Require manual reconciliation of incomplete local records. */
       }

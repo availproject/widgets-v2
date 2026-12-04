@@ -198,3 +198,30 @@ it("completes a wallet-destination cash payout from its funding receipt without 
   expect(methods).not.toContain("eth_sendTransaction");
   expect(methods).not.toContain("eth_estimateGas");
 });
+
+it("rejects an internal native payout despite an unrelated increase in the same block", async () => {
+  rpc.eth_getTransactionReceipt = { status: "0x1", transactionHash: hash, blockNumber: "0x10" };
+  rpc.eth_getTransactionByHash = {
+    hash,
+    to: token,
+    from: "0x3333333333333333333333333333333333333333",
+    value: "0x100",
+  };
+  const original = provider.request;
+  provider.request = vi.fn(async (args) => {
+    if (args.method === "eth_getBalance") return args.params?.[1] === "0x10" ? "0x100000" : "0x0";
+    return original(args);
+  });
+  const native = { ...asset, token: zeroAddress };
+  await expect(confirmedFunding({ provider, account }, session, native)).rejects.toThrow(
+    /internal transfer/,
+  );
+  expect(
+    vi.mocked(provider.request).mock.calls.some(([args]) => args.method === "eth_getBalance"),
+  ).toBe(false);
+  rpc.eth_getTransactionByHash = { hash, to: account, from: token, value: "0x100" };
+  await expect(confirmedFunding({ provider, account }, session, native)).resolves.toEqual({
+    amount: 256n,
+    hash,
+  });
+});

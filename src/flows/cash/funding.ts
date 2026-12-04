@@ -1,4 +1,4 @@
-import { decodeEventLog, erc20Abi, numberToHex, toEventSelector } from "viem";
+import { decodeEventLog, erc20Abi, isAddress, toEventSelector } from "viem";
 import type { Hex } from "../../evm";
 import { isNativeToken } from "../../execution/direct";
 import { selectChain, verifyWallet, type WalletContext } from "../../execution/wallet";
@@ -74,31 +74,28 @@ export async function confirmedFunding(ctx: WalletContext, session: CashSession,
     delivered = credit;
   } else {
     const tx = await ctx.provider.request({ method: "eth_getTransactionByHash", params: [hash] });
-    if (!tx || typeof tx !== "object" || !("to" in tx) || !("value" in tx))
-      throw new Error("The native funding transaction is unavailable. Check again shortly.");
     if (
-      String(tx.to).toLowerCase() === ctx.account.toLowerCase() &&
-      (!("from" in tx) || String(tx.from).toLowerCase() !== ctx.account.toLowerCase())
+      !tx ||
+      typeof tx !== "object" ||
+      !("hash" in tx) ||
+      String(tx.hash).toLowerCase() !== hash.toLowerCase() ||
+      !("from" in tx) ||
+      !isAddress(String(tx.from), { strict: false }) ||
+      !("to" in tx) ||
+      !("value" in tx)
     )
-      delivered = BigInt(String(tx.value));
-    else {
-      // A batched native payout can target the provider contract. Cap the provider-attributed
-      // amount by the receiving account's observed increase in the funding block.
-      if (!("blockNumber" in receipt) || !receipt.blockNumber)
-        throw new Error("The funding block is not available yet.");
-      const block = BigInt(String(receipt.blockNumber));
-      const balanceAt = async (height: bigint) =>
-        BigInt(
-          String(
-            await ctx.provider.request({
-              method: "eth_getBalance",
-              params: [ctx.account, numberToHex(height)],
-            }),
-          ),
-        );
-      const [before, after] = await Promise.all([balanceAt(block - 1n), balanceAt(block)]);
-      delivered = after - before;
-    }
+      throw new Error(
+        "The wallet could not verify the native funding transaction. Check the funding transaction and your payment reference with the provider.",
+      );
+    if (
+      String(tx.to).toLowerCase() !== ctx.account.toLowerCase() ||
+      String(tx.from).toLowerCase() === ctx.account.toLowerCase()
+    )
+      throw new Error(
+        "This transaction does not show a direct native payment to your wallet. Check the funding transaction in the explorer and contact the provider with your payment reference to verify any internal transfer.",
+      );
+    delivered = BigInt(String(tx.value));
+    await verifyWallet(ctx, asset.chainId);
   }
   if (delivered <= 0n)
     throw new Error(
