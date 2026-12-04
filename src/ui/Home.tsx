@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { FundingLogos } from "./FundingLogos";
 import styles from "./home.css?inline";
-import { ScreenHeader } from "./Screen";
+import { Icon, ScreenHeader } from "./Screen";
 
 interface HomeProps {
   title?: string;
@@ -10,6 +10,7 @@ interface HomeProps {
   cashEnabled?: boolean;
   onWallet: () => void;
   onCash: () => void;
+  onChangeToken?: () => void;
 }
 
 export function Home({
@@ -19,6 +20,7 @@ export function Home({
   cashEnabled = false,
   onWallet,
   onCash,
+  onChangeToken,
 }: HomeProps) {
   const [method, setMethod] = useState<"wallet" | "cash">();
   const name = useId();
@@ -32,6 +34,11 @@ export function Home({
     <section className="nx-panel nx-home">
       <style>{styles}</style>
       <ScreenHeader title={title} description="Select a funding method" />
+      {onChangeToken && (
+        <button type="button" className="nx-token-change" onClick={onChangeToken}>
+          Change deposit token <Icon name="right" size={16} />
+        </button>
+      )}
       <fieldset className="nx-methods">
         <legend className="nx-sr">Funding method</legend>
         <label className="nx-method">
