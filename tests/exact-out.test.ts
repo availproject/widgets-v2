@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import type { Balance, Token } from "../src/api/types";
+import { hasDirectCandidate } from "../src/flows/exact-out/directFunding";
+import {
+  assertSelectedFunding,
+  buildExactOutputRequest,
+  resolveSources,
+} from "../src/flows/exact-out/fundingRequest";
+import { assetId, parseTokenAmount } from "../src/flows/funding";
+
+const token: Token = {
+  name: "USD Coin",
+  symbol: "USDC",
+  address: "0x0000000000000000000000000000000000000001",
+  chainId: "EVM_1",
+  decimals: 6,
+  verified: true,
+  isNative: false,
+  asSource: [],
+  asDestination: [],
+};
+const usdc: Balance = {
+  ...token,
+  actualBalance: "1000001",
+  usableBalance: "1000001",
+  usable: true,
+  valueUsd: null,
+  providers: [],
+};
+const alternative: Balance = { ...usdc, chainId: "EVM_10" };
+const catalog = { token, balances: [usdc, alternative], chains: [], partialBalances: false };
+const account = "0x0000000000000000000000000000000000000002";
+const recipient = "0x0000000000000000000000000000000000000003";
+
+describe("exact output funding", () => {
+  it("preserves the exact requested output and leaves automatic source selection to the API", () => {
+    const request = buildExactOutputRequest(
+      account,
+      recipient,
+      token,
+      parseTokenAmount("1.000001", token.decimals),
+    );
+    expect(request.output.amount).toBe("1000001");
+    expect(request).not.toHaveProperty("sources");
+    expect(request).not.toHaveProperty("input");
+    expect(() => parseTokenAmount("1.0000011", token.decimals)).toThrow("decimal places");
+  });
+  it("sends explicit sources in the selected order and rejects empty manual selection", () => {
+    const ids = [alternative, usdc].map((asset) => assetId(asset.chainId, asset.address));
+    const sources = resolveSources(ids, catalog.balances);
+    expect(buildExactOutputRequest(account, recipient, token, 1n, sources).sources).toEqual([
+      { chainId: alternative.chainId, tokens: [token.address] },
+      { chainId: usdc.chainId, tokens: [token.address] },
+    ]);
+    expect(() => buildExactOutputRequest(account, recipient, token, 1n, [])).toThrow(
+      "at least one",
+    );
+  });
+  it("rejects a quote that spends outside the user's manual selection", () => {
+    expect(() =>
+      assertSelectedFunding([alternative], [{ chainId: usdc.chainId, tokenAddress: usdc.address }]),
+    ).toThrow("did not select");
+  });
+  it("does not override manual cross-chain funding with an available local balance", () => {
+    expect(hasDirectCandidate(catalog, 1000001n)).toBe(true);
+    expect(hasDirectCandidate(catalog, 1000002n)).toBe(false);
+    expect(hasDirectCandidate(catalog, 5n, [alternative])).toBe(false);
+  });
+});
