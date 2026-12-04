@@ -11,7 +11,7 @@ export async function directExactIn(
 ) {
   const dest = props.config.destination;
   if (!dest) return;
-  const sources = inputSources(amounts, catalog.balances, dest);
+  const sources = inputSources(amounts, catalog.balances, dest, catalog.balancesStale);
   const src = sources[0];
   if (
     sources.length !== 1 ||
