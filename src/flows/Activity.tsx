@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { HistoryEntry as ApiEntry } from "../api/client";
 import { widgetError } from "../api/errors";
-import { readLocalDeposits } from "../execution/local-history";
+import { readLocalDeposits, recordLocalDeposit } from "../execution/local-history";
+import { checkPendingReceipts } from "../execution/pending-receipts";
 import { History, type HistoryEntry } from "../ui/History";
 import type { DepositFlowProps } from "./types";
 
@@ -18,7 +19,7 @@ function remoteEntry(row: ApiEntry): HistoryEntry & { time: number } {
       row.status === "fulfilled" ? "positive" : row.status === "expired" ? "warning" : "neutral",
   };
 }
-export default function Activity({ client, account, onBack }: DepositFlowProps) {
+export default function Activity({ client, account, provider, onBack }: DepositFlowProps) {
   const [remote, setRemote] = useState<ReturnType<typeof remoteEntry>[]>([]);
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -35,6 +36,23 @@ export default function Activity({ client, account, onBack }: DepositFlowProps) 
       window.removeEventListener("storage", update);
     };
   }, [account]);
+  const [receiptError, setReceiptError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry also requests pending receipts again.
+  useEffect(() => {
+    const controller = new AbortController();
+    setReceiptError("");
+    checkPendingReceipts(
+      { account, provider, signal: controller.signal },
+      readLocalDeposits(account),
+      (entry) => recordLocalDeposit(account, entry),
+    ).catch(() => {
+      if (!controller.signal.aborted)
+        setReceiptError(
+          "The wallet could not check a pending receipt. Reconnect to its network and try again.",
+        );
+    });
+    return () => controller.abort();
+  }, [account, provider, revision]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision retries the same failed page.
   useEffect(() => {
     const controller = new AbortController();
@@ -74,7 +92,7 @@ export default function Activity({ client, account, onBack }: DepositFlowProps) 
     <History
       entries={entries}
       loading={loading}
-      error={error || undefined}
+      error={[error, receiptError].filter(Boolean).join(" ") || undefined}
       onBack={onBack}
       onRetry={() => setRevision((n) => n + 1)}
       onMore={!loading && !error && more ? () => setOffset((n) => n + 20) : undefined}

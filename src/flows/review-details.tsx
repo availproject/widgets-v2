@@ -1,16 +1,19 @@
 import { formatUnits } from "viem";
 import type { Quote } from "../api/client";
 import type { DirectOptions } from "../execution/direct";
+import type { AssetUnit } from "../execution/wallet-asset";
 import { sameToken } from "./funding";
 import type { FundingCatalog } from "./useFundingCatalog";
 
 export function ReviewDetails({
   quote,
   direct,
+  directUnit,
   catalog,
 }: {
   quote?: Quote;
   direct?: DirectOptions;
+  directUnit?: AssetUnit;
   catalog?: FundingCatalog;
 }) {
   const format = (raw: string | bigint, chain: string, token: string) => {
@@ -27,7 +30,11 @@ export function ReviewDetails({
     return (
       <dl>
         <dt>You deposit</dt>
-        <dd>{format(direct.amount, `EVM_${direct.chainId}`, direct.token)}</dd>
+        <dd>
+          {directUnit
+            ? `${formatUnits(direct.amount, directUnit.decimals)} ${directUnit.symbol}`
+            : format(direct.amount, `EVM_${direct.chainId}`, direct.token)}
+        </dd>
         <dt>Recipient</dt>
         <dd>{direct.recipient}</dd>
         <dt>Network</dt>
