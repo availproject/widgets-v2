@@ -13,6 +13,7 @@ import { directExactIn } from "./direct";
 import { FundingPicker } from "./FundingPicker";
 import css from "./input.css?inline";
 import { quoteExactIn } from "./quote";
+import { useEditedQuote } from "./useEditedQuote";
 import { Waiting } from "./Waiting";
 import { fundingWarning } from "./warning";
 
@@ -24,6 +25,13 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [offerRoute, setOfferRoute] = useState(false);
+  const [previouslyQuoted, setPreviouslyQuoted] = useState(false);
+  const editedQuote = useEditedQuote(
+    props,
+    catalog,
+    amounts,
+    previouslyQuoted && !pick && !busy && !quote && !direct,
+  );
   const controller = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
   const ids = Object.keys(amounts);
@@ -36,6 +44,11 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
     setOfferRoute(false);
   };
   const load = async (routed = false) => {
+    const cached = editedQuote();
+    if (cached && !routed) {
+      setQuote(cached);
+      return;
+    }
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
@@ -56,6 +69,7 @@ function Form({ props, catalog }: { props: DepositFlowProps; catalog: FundingCat
       props.onAction("quote.requested");
       const result = await quoteExactIn(props, catalog, amounts, current.signal);
       if (!current.signal.aborted) {
+        setPreviouslyQuoted(true);
         setQuote(result);
         props.onAction("quote.ready");
       }
