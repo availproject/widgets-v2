@@ -19,6 +19,8 @@ import { useWallet } from "./NexusProvider";
 import type { NexusWidgetProps } from "./NexusWidget";
 import { observeFetch } from "./observability/requests";
 import { useTransport } from "./observability/useTransport";
+import { useStore } from "./store";
+import { DepositScreenMotion } from "./ui/DepositScreenMotion";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
@@ -48,15 +50,12 @@ export function WidgetDeposit({
   );
   const { page, method, opening, message } = useStore(navigation.state);
   const wallet = useWallet();
-  const [error, setError] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const connectionPending = useRef(false);
-  const canConnect = Boolean(config.onConnect || wallet.provider);
   const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
   const requireIdentity = documented || wallet.providerConfigured;
   const onAction = useTransport(
     requireIdentity && !identifiedHost ? undefined : config.telemetry,
     config.diagnostics,
+    wallet.config.observability.disableLogging,
   );
   const clientId =
     config.clientId ??
@@ -89,33 +88,34 @@ export function WidgetDeposit({
   useEffect(() => {
     if (account) onAction("wallet.connected");
   }, [onAction, account]);
+  const priorAccount = useRef(account);
+  useEffect(() => navigation.invalidate, [navigation]);
+  useEffect(() => {
+    if (account) navigation.connected();
+    else if (priorAccount.current) navigation.navigate();
+    priorAccount.current = account;
+  }, [navigation, account]);
+  useEffect(() => {
+    if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
+  }, [method, config.onramp?.enabled, navigation]);
   const home = () => {
     onAction("navigation.back");
-    setError("");
-    setPage("home");
+    navigation.navigate();
   };
-  const choose = (method: "wallet" | "cash") => {
-    onAction(method === "wallet" ? "wallet.selected" : "cash.selected");
-    onSelectMethod?.(method);
-    setPage(method);
-  };
-  const connect = async () => {
-    if (connectionPending.current || !canConnect) return;
-    connectionPending.current = true;
-    setConnecting(true);
-    setError("");
-    try {
-      if (config.onConnect) await config.onConnect();
-      else await wallet.connect();
-    } catch (e) {
-      onAction("wallet.connection.failed");
-      const message = widgetError(e);
-      setError(message);
-      reportError(message);
-    } finally {
-      connectionPending.current = false;
-      setConnecting(false);
-    }
+  const choose = (choice: FundingMethod) => {
+    void navigation.choose(
+      choice,
+      Boolean(account && wallet.provider),
+      config.onConnect ?? (wallet.provider ? wallet.connect : undefined),
+      (selected) => {
+        onAction(selected === "wallet" ? "wallet.selected" : "cash.selected");
+        notifyHost(onSelectMethod, selected);
+      },
+      (issue) => {
+        onAction("wallet.connection.failed");
+        reportError(issue);
+      },
+    );
   };
   const visiblePage = fundingPage(
     page,
@@ -204,7 +204,7 @@ export function WidgetDeposit({
         <p role="status">Routed funding is unavailable in this build.</p>
       </section>
     );
-  return (
+  const screen = (
     <WidgetErrorBoundary
       key={identity}
       onReturn={home}
@@ -213,24 +213,12 @@ export function WidgetDeposit({
         reportError("The deposit screen could not be displayed.");
       }}
     >
-      {page === "home" ? (
-        <>
-          {changeToken && (
-            <button type="button" className="nx-text-button" onClick={changeToken}>
-              Change deposit token
-            </button>
-          )}
-          <Home
-            title={config.title}
-            cashEnabled={config.onramp?.enabled}
-            onWallet={() => choose("wallet")}
-            onCash={() => choose("cash")}
-            onHistory={() => {
-              onAction("history.opened");
-              setPage("history");
-            }}
-          />
-        </>
+      {visiblePage === "home" ? (
+        account && wallet.provider && api.client ? (
+          <FundingHome key={identity} {...homeProps} account={account} client={api.client} />
+        ) : (
+          <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
+        )
       ) : !api.client ||
         !wallet.provider ||
         !account ||
