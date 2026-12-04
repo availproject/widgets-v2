@@ -1,0 +1,42 @@
+.nx-cash-fields {
+  display: grid;
+  gap: 14px;
+}
+.nx-cash-fields label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.nx-cash-fields :is(select, input) {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink);
+}
+.nx-cash-fields input[inputmode="decimal"] {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.nx-cash-summary {
+  margin-block: 16px;
+  display: grid;
+  gap: 8px;
+}
+.nx-cash-summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.nx-cash-summary dt {
+  color: var(--muted);
+}
+.nx-cash-summary dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
