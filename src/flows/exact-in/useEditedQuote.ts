@@ -22,7 +22,7 @@ export function useEditedQuote(
     if (ids.length === 1 && ids[0] === assetId(catalog.token.chainId, catalog.token.address))
       return;
     try {
-      inputSources(amounts, catalog.balances, destination);
+      inputSources(amounts, catalog.balances, destination, catalog.balancesStale);
     } catch {
       return;
     }
