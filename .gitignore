@@ -1,0 +1,12 @@
+INSTRUCTIONS.md
+nexus-intent-api.json
+nexus-intent-api.yaml
+node_modules/
+dist/
+coverage/
+*.tgz
+.DS_Store
+.env
+.env.*
+!.env.example
+.pnpm-store/
