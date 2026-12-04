@@ -1,0 +1,9 @@
+# Deposit playground
+
+From the repository root, run `pnpm install --frozen-lockfile` followed by `npm run dev`. The private workspace package imports the public widgets package entry point. Build a static deployment with `pnpm build:demo` and serve `demo/dist`.
+
+Copy `demo/.env.example` to `demo/.env.local`. Use a public Reown project ID for wallet connections. Supply a Nexus client ID or onramp client source if your middleware requires one. Variables starting with `VITE_` are visible in the browser.
+
+The three examples use mainnet. The wallet examples deliver native USDC to the connected account. The Aave example supplies Base USDC to Aave V3 and credits the connected wallet as beneficiary. Live wallet actions require a supported route and network gas.
+
+Token addresses come from [Circle's USDC deployments](https://developers.circle.com/stablecoins/usdc-contract-addresses). The pool comes from the [Aave Base address book](https://github.com/bgd-labs/aave-address-book/blob/main/src/AaveV3Base.sol).

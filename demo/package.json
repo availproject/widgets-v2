@@ -1,0 +1,26 @@
+{
+  "name": "@avail-project/widgets-demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@avail-project/widgets": "workspace:*",
+    "@reown/appkit": "1.8.23",
+    "@reown/appkit-adapter-ethers": "1.8.23",
+    "ethers": "6.16.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "viem": "2.55.11"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.9.3",
+    "vite": "8.3.4"
+  }
+}
