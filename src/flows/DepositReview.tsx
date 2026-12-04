@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Quote } from "../api/client";
 import { isWalletRejection, widgetError } from "../api/errors";
+import type { Hex } from "../evm";
 import { activeIntentJournal } from "../execution/active-intent";
 import type { DirectOptions } from "../execution/direct";
 import { directOperationId, executeDirect } from "../execution/direct";
-import { recordLocalDeposit } from "../execution/local-history";
+import { withDirectHistory } from "../execution/local-history";
 import { createRecoveryStore } from "../execution/recovery";
 import { runQuote, trackIntent } from "../execution/runner";
 import type { ExecutionStep } from "../execution/wallet";
@@ -28,6 +29,7 @@ interface Outcome {
   status: "pending" | "success" | "failure";
   message: string;
   trackId?: string;
+  transactionHash?: Hex;
 }
 export function DepositReview({
   config,
@@ -63,6 +65,16 @@ export function DepositReview({
     );
     return () => clearTimeout(timer);
   }, [quote, working, onAction, onRefresh, outcome]);
+  function transactionLink(chainId: number | string | undefined, hash?: Hex) {
+    if (!hash || chainId === undefined) return;
+    const chain = String(chainId).replace(/^EVM_/, "");
+    const base =
+      catalog?.chains.find((entry) => entry.chainId === `EVM_${chain}`)?.explorerUrl ??
+      (String(config.destination?.chainId) === chain ? config.destination?.explorerUrl : undefined);
+    return base
+      ? { href: `${base.replace(/\/+$/, "")}/tx/${hash}`, label: "View transaction" }
+      : undefined;
+  }
   async function execute(trackOnly?: string) {
     if (active.current) return;
     const controller = new AbortController();
@@ -73,7 +85,7 @@ export function DepositReview({
     setOutcome(undefined);
     let tracking = trackOnly;
     let submitStarted = false;
-    let directHash: `0x${string}` | undefined;
+    let directHash: Hex | undefined;
     const journal = quote ? activeIntentJournal(config, account) : undefined;
     const onStep = (event: ExecutionStep) => {
       if (quote) journal?.step(quote.quoteId, event);
@@ -81,28 +93,14 @@ export function DepositReview({
       if (event.kind === "submit") submitStarted = true;
       if (event.hash) hasWalletEffects.current = true;
       const chain = String(event.chainId ?? "").replace(/^EVM_/, "");
-      const base = catalog?.chains.find((c) => c.chainId === `EVM_${chain}`)?.explorerUrl;
       const item: ProgressStep = {
         id: [event.kind, chain, event.label].join("/"),
         label: event.label,
         status: event.state === "complete" ? "complete" : "active",
         description:
           event.state === "confirming" ? "Waiting for the transaction receipt." : undefined,
-        link:
-          event.hash && base
-            ? { href: `${base.replace(/\/$/, "")}/tx/${event.hash}`, label: "View transaction" }
-            : undefined,
+        link: transactionLink(event.chainId, event.hash),
       };
-      if (direct && event.kind === "deposit" && event.hash) {
-        directHash = event.hash;
-        recordLocalDeposit(account, {
-          id: event.hash,
-          hash: event.hash,
-          kind: "direct",
-          chainId: `EVM_${direct.chainId}`,
-          status: event.state === "complete" ? "confirmed" : "pending",
-        });
-      }
       setSteps((list) => [...list.filter((s) => s.id !== item.id), item]);
       if (event.state === "waiting" && event.kind === "approval") onAction("approval.requested");
       if (event.state === "waiting" && event.kind === "permit") onAction("permit.requested");
@@ -113,10 +111,10 @@ export function DepositReview({
       if (!tracking) onAction("deposit.started");
       if (direct) {
         const store = createRecoveryStore(directOperationId(direct));
-        await executeDirect({
+        directHash = await executeDirect({
           ...direct,
           signal,
-          onStep,
+          onStep: withDirectHistory(account, direct.chainId, onStep),
           checkpoint: store.read(),
           saveCheckpoint: store.save,
         });
@@ -161,6 +159,7 @@ export function DepositReview({
       if (!signal.aborted) {
         setOutcome({
           status: "success",
+          transactionHash: directHash,
           message: direct
             ? "Your wallet confirmed the destination transaction."
             : "The Intent API confirmed your deposit was fulfilled.",
@@ -210,16 +209,19 @@ export function DepositReview({
         }
       />
     );
-  if (outcome)
+  if (outcome) {
+    const receipt = transactionLink(direct?.chainId, outcome.transactionHash);
     return (
       <Result
         {...outcome}
+        links={receipt ? [receipt] : undefined}
         details={quote ? [{ label: "Intent ID", value: quote.quoteId }] : undefined}
         onDone={onDone ?? onBack}
         retryLabel="Check status"
         onRetry={outcome.trackId ? () => void execute(outcome.trackId) : undefined}
       />
     );
+  }
   return (
     <section className="nx-panel">
       <ScreenHeader title="Review deposit" onBack={onBack} />

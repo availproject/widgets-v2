@@ -63,3 +63,25 @@
   flex-wrap: wrap;
   justify-content: center;
 }
+
+.nx-receipt {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+.nx-receipt label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.nx-receipt input {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px;
+  font-family: ui-monospace, monospace;
+}

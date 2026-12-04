@@ -4,6 +4,13 @@ import type { WidgetConfig } from "../config";
 import type { Address } from "../evm";
 import { sameToken } from "./funding";
 
+// The API accepts literal destination calldata and does not echo its decoded beneficiary.
+// Keep the app-approved target and beneficiary with the exact reviewed quote.
+const reviewedContracts = new WeakMap<Quote, { contract: Address; beneficiary: Address }>();
+export function reviewedContract(quote: Quote) {
+  return reviewedContracts.get(quote);
+}
+
 // Circle-issued mainnet USDC. Match deployments, never the user-controlled symbol.
 // https://developers.circle.com/stablecoins/usdc-contract-addresses
 const usdc: Record<string, string> = {
@@ -118,5 +125,6 @@ export async function requestDepositQuote(
     throw new Error(
       "The guaranteed amount changed while pricing the contract call. Refresh the quote or deposit directly.",
     );
+  reviewedContracts.set(signed, { contract: call.to, beneficiary: account });
   return signed;
 }
