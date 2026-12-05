@@ -4,7 +4,7 @@ import {
   NexusWidget,
   type WidgetConfig,
 } from "@avail-project/widgets";
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Address } from "viem";
 import { destination, examples } from "./examples";
 
@@ -25,19 +25,10 @@ export interface PlaygroundWallet {
 }
 interface PlaygroundProps extends PlaygroundWallet {
   onConnect: () => Promise<void>;
-  onManage?: () => void;
-  walletChoice?: ReactNode;
   connectionError?: string;
 }
 
-export function Playground({
-  account,
-  provider,
-  onConnect,
-  onManage,
-  walletChoice,
-  connectionError,
-}: PlaygroundProps) {
+export function Playground({ account, provider, onConnect, connectionError }: PlaygroundProps) {
   const [example, setExample] = useState<Example>("aave");
   const [route, setRoute] = useState<"exactIn" | "exactOut">("exactIn");
   const [theme, setTheme] = useState<Theme>("light");
@@ -71,22 +62,14 @@ export function Playground({
         <div className="wordmark">
           <img src="/nexus.svg" alt="" width="28" height="28" /> Nexus Widgets
         </div>
-        {account &&
-          provider &&
-          (onManage ? (
-            <button
-              type="button"
-              onClick={onManage}
-              className="connect"
-              aria-label={`Manage wallet ${account}`}
-            >
-              {account.slice(0, 6)}…{account.slice(-4)}
-            </button>
-          ) : (
-            <span className="connect" title={account}>
-              {account.slice(0, 6)}…{account.slice(-4)}
-            </span>
-          ))}
+        <button
+          type="button"
+          className="connect"
+          aria-label={account && provider ? `Manage wallet ${account}` : undefined}
+          onClick={() => void onConnect().catch(() => {})}
+        >
+          {account && provider ? `${account.slice(0, 6)}…${account.slice(-4)}` : "Connect Wallet"}
+        </button>
       </header>
       {connectionError && (
         <p role="alert" className="connection-error">
@@ -96,7 +79,6 @@ export function Playground({
       <main className="playground">
         <section className="settings" aria-label="Configure widget">
           <h1>Deposit playground</h1>
-          {walletChoice}
           <label>
             Deposit example
             <select value={example} onChange={(e) => setExample(e.currentTarget.value as Example)}>
