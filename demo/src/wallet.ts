@@ -42,6 +42,23 @@ export function listen(listener: (wallet: PlaygroundWallet) => void) {
   };
 }
 
-export async function open() {
-  await wallet.open({ view: current().account ? "Account" : "Connect" });
+/** AppKit opens immediately; keep this request pending until the user finishes or dismisses it. */
+export async function open(signal: AbortSignal) {
+  const { account, provider } = current();
+  const view = account && provider ? "Account" : "Connect";
+  await wallet.open({ view, namespace: "eip155" });
+  if (view === "Account" || signal.aborted) return;
+
+  await new Promise<void>((resolve, reject) => {
+    const close = () => {
+      if (wallet.getState().open && !signal.aborted) return;
+      stop();
+      signal.removeEventListener("abort", close);
+      if (signal.aborted || wallet.getAccount("eip155")?.isConnected) resolve();
+      else reject(Object.assign(new Error("Wallet connection cancelled."), { code: 4001 }));
+    };
+    const stop = wallet.subscribeState(close);
+    signal.addEventListener("abort", close, { once: true });
+    close();
+  });
 }
