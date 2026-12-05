@@ -8,12 +8,18 @@ import { createWidgetLogger } from "./diagnostics/logger";
 import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
+import {
+  createDepositNavigation,
+  type FundingMethod,
+  fundingPage,
+} from "./flows/deposit-navigation";
 import { exactInFlow } from "./flows/exact-in/entry";
 import { exactOutFlow } from "./flows/exact-out/entry";
 import { FundingHome } from "./flows/FundingHome";
 import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
 import type { NexusWidgetProps } from "./NexusWidget";
+import { useStore } from "./store";
 import { DepositScreenMotion } from "./ui/DepositScreenMotion";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
@@ -39,14 +45,11 @@ export function WidgetDeposit({
   documented,
   changeToken,
 }: DepositProps) {
-  const [page, setPage] = useState<"home" | "wallet" | "cash" | "history">(
-    documented && !config.onramp?.enabled ? "wallet" : "home",
+  const [navigation] = useState(() =>
+    createDepositNavigation(documented && !config.onramp?.enabled ? "wallet" : "home"),
   );
+  const { page, method, opening, message } = useStore(navigation.state);
   const wallet = useWallet();
-  const [error, setError] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const connectionPending = useRef(false);
-  const canConnect = Boolean(config.onConnect || wallet.provider);
   const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
   const requireIdentity = documented || wallet.providerConfigured;
   const disabled = wallet.config.observability.disableLogging;
@@ -84,32 +87,38 @@ export function WidgetDeposit({
   useEffect(() => {
     if (account) onAction("wallet.connected");
   }, [onAction, account]);
+  const priorAccount = useRef(account);
+  useEffect(() => navigation.invalidate, [navigation]);
+  useEffect(() => {
+    if (account) navigation.connected();
+    else if (priorAccount.current) navigation.navigate();
+    priorAccount.current = account;
+  }, [navigation, account]);
+  useEffect(() => {
+    if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
+  }, [method, config.onramp?.enabled, navigation]);
   const home = () => {
-    setError("");
-    setPage("home");
+    navigation.navigate();
   };
-  const choose = (method: "wallet" | "cash") => {
-    onAction(method === "wallet" ? "wallet.selected" : "cash.selected");
-    onSelectMethod?.(method);
-    setPage(method);
+  const choose = (choice: FundingMethod) => {
+    void navigation.choose(
+      choice,
+      Boolean(account && wallet.provider),
+      config.onConnect ?? (wallet.provider ? wallet.connect : undefined),
+      (selected) => {
+        onAction(selected === "wallet" ? "wallet.selected" : "cash.selected");
+        notifyHost(onSelectMethod, selected);
+      },
+      (issue) => {
+        reportError(issue);
+      },
+    );
   };
-  const connect = async () => {
-    if (connectionPending.current || !canConnect) return;
-    connectionPending.current = true;
-    setConnecting(true);
-    setError("");
-    try {
-      if (config.onConnect) await config.onConnect();
-      else await wallet.connect();
-    } catch (e) {
-      const message = widgetError(e);
-      setError(message);
-      reportError(message);
-    } finally {
-      connectionPending.current = false;
-      setConnecting(false);
-    }
-  };
+  const visiblePage = fundingPage(
+    page,
+    Boolean(account && wallet.provider),
+    config.onramp?.enabled,
+  );
   const Flow =
     page === "history"
       ? activityFlow
@@ -131,7 +140,7 @@ export function WidgetDeposit({
     clientId,
     config.apiBaseUrl,
   ].join("/");
-  const identity = `${contextKey}/${page}`;
+  const identity = `${contextKey}/${visiblePage}`;
   const onFlowAction = useCallback(
     (action: WidgetAction) => {
       if (
@@ -150,13 +159,19 @@ export function WidgetDeposit({
   );
   const openHistory = () => {
     onAction("history.opened");
-    setPage("history");
+    navigation.navigate("history");
   };
   const homeProps = {
     title:
       config.title ??
       (config.appearance?.appName ? `Deposit to ${config.appearance.appName}` : undefined),
     cashEnabled: config.onramp?.enabled,
+    selectedMethod: method,
+    onMethodChange: (selected: FundingMethod) => navigation.navigate("home", selected),
+    opening,
+    feedback: wrongAccount
+      ? "Switch to the wallet account selected in the host app to continue."
+      : (message ?? wallet.error),
     onWallet: () => choose("wallet"),
     onCash: () => choose("cash"),
     onChangeToken: changeToken,
@@ -194,7 +209,7 @@ export function WidgetDeposit({
         reportError("The deposit screen could not be displayed.");
       }}
     >
-      {page === "home" ? (
+      {visiblePage === "home" ? (
         account && wallet.provider && api.client ? (
           <FundingHome
             key={identity}
@@ -215,27 +230,8 @@ export function WidgetDeposit({
         <section className="nx-panel">
           <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
           <p className="nx-muted" role="status">
-            {api.error ??
-              (wrongAccount
-                ? "Switch to the wallet account selected in the host app to continue."
-                : account && !Flow
-                  ? "This deposit option is unavailable in this build."
-                  : canConnect
-                    ? "Connect your wallet to continue."
-                    : "Connect a wallet in the host app to continue.")}
+            {api.error ?? "This deposit option is unavailable in this build."}
           </p>
-          {(error || wallet.error) && (
-            <p className="nx-feedback" role="alert">
-              {error || wallet.error}
-            </p>
-          )}
-          {!api.error && !account && canConnect && (
-            <div className="nx-actions">
-              <button className="nx-primary" type="button" onClick={connect} disabled={connecting}>
-                {connecting ? "Connecting…" : "Connect wallet"}
-              </button>
-            </div>
-          )}
         </section>
       ) : (
         <Suspense fallback={<p role="status">Opening deposit…</p>}>

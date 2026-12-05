@@ -1,4 +1,5 @@
 import { isAddress, zeroAddress } from "viem";
+import { isWalletRejection } from "./api/errors.js";
 import type { Address } from "./evm.js";
 import type { WalletProvider } from "./execution/wallet.js";
 import { createStore } from "./store.js";
@@ -51,7 +52,12 @@ export function createHostSession() {
       state.set({ provider, fromProp, account });
     } catch (error) {
       if (requestRevision !== revision) return;
-      state.set({ provider, fromProp, error: unavailable });
+      state.set({
+        provider,
+        fromProp,
+        error:
+          method === "eth_requestAccounts" && isWalletRejection(error) ? undefined : unavailable,
+      });
       throw error;
     }
   }
