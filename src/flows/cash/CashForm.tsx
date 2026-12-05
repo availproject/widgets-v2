@@ -3,6 +3,7 @@ import { DepositAmountInput } from "../../ui/DepositAmountInput";
 import { ScreenHeader } from "../../ui/Screen";
 import type { DepositFlowProps } from "../types";
 import type { CashAsset, CashClient, CashRequest } from "./api";
+import { CashSelect } from "./CashSelect";
 import styles from "./cash.css?inline";
 import { useRequest } from "./useRequest";
 
@@ -10,13 +11,14 @@ export type Selection = { request: CashRequest; asset: CashAsset };
 interface FormProps extends Pick<DepositFlowProps, "account" | "onBack"> {
   api: CashClient;
   destination: NonNullable<DepositFlowProps["config"]["destination"]>;
+  draft?: CashRequest;
   onReview: (selection: Selection) => void;
 }
-export function CashForm({ api, destination, account, onBack, onReview }: FormProps) {
-  const [country, setCountry] = useState("");
-  const [chosenCurrency, setCurrency] = useState("");
-  const [chosenMethod, setMethod] = useState("");
-  const [amount, setAmount] = useState("");
+export function CashForm({ api, destination, account, draft, onBack, onReview }: FormProps) {
+  const [country, setCountry] = useState(draft?.countryCode ?? "");
+  const [chosenCurrency, setCurrency] = useState(draft?.sourceCurrencyCode ?? "");
+  const [chosenMethod, setMethod] = useState(draft?.paymentMethodType ?? "");
+  const [amount, setAmount] = useState(draft?.sourceAmount ?? "");
   const options = useRequest(
     useMemo(() => (signal: AbortSignal) => api.options(country, signal), [api, country]),
   );
@@ -56,9 +58,28 @@ export function CashForm({ api, destination, account, onBack, onReview }: FormPr
   ];
   const method = methods.find((item) => item.method === chosenMethod) ?? methods[0];
   const valid = /^(?:0|[1-9]\d{0,10})(?:\.\d{1,4})?$/.test(amount) && Number(amount) > 0;
+  const request = useMemo<CashRequest | undefined>(() => {
+    if (!asset || !method || !country || !currency || !valid) return;
+    return {
+      countryCode: country,
+      sourceAmount: amount,
+      sourceCurrencyCode: currency,
+      walletAddress: account,
+      paymentMethodType: method.method,
+      destination: { chainId: asset.chainId, token: asset.token },
+    };
+  }, [asset, method, country, currency, valid, amount, account]);
+  const estimate = useRequest(
+    useMemo(
+      () => (request ? (signal: AbortSignal) => api.quotes(request, signal) : undefined),
+      [api, request],
+    ),
+    350,
+  );
+  const offer = estimate.value?.quotes[0];
   const error = options.error ?? routes.error;
   return (
-    <section className="nx-panel">
+    <section className="nx-panel nx-cash-panel">
       <style>{styles}</style>
       <ScreenHeader
         title="Deposit with cash"
@@ -68,76 +89,114 @@ export function CashForm({ api, destination, account, onBack, onReview }: FormPr
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (asset && method && country && currency && valid)
-            onReview({
-              asset,
-              request: {
-                countryCode: country,
-                sourceAmount: amount,
-                sourceCurrencyCode: currency,
-                walletAddress: account,
-                paymentMethodType: method.method,
-                destination: { chainId: asset.chainId, token: asset.token },
-              },
-            });
+          if (asset && request && offer) onReview({ asset, request });
         }}
       >
-        {method && (
-          <div className="nx-cash-amount">
-            <DepositAmountInput
-              label={`Amount in ${currency}`}
-              value={amount}
-              onChange={setAmount}
-              placeholder="0.00"
-            />
-          </div>
-        )}
         <div className="nx-cash-fields">
-          <label>
+          <div className="nx-cash-field">
             Country or region
-            <select
+            <CashSelect
+              title="Country or region"
               value={country}
-              onChange={(event) => {
-                setCountry(event.target.value);
+              searchable
+              placeholder="Select your country"
+              choices={
+                options.value?.countries.map((item) => ({
+                  value: item.countryCode,
+                  label: item.name,
+                })) ?? []
+              }
+              onSelect={(value) => {
+                setCountry(value);
                 setCurrency("");
                 setMethod("");
               }}
-            >
-              <option value="">Select your country</option>
-              {options.value?.countries.map((item) => (
-                <option key={item.countryCode} value={item.countryCode}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
           {currency && (
-            <label>
-              Pay with
-              <select
-                value={currency}
-                onChange={(event) => {
-                  setCurrency(event.target.value);
-                  setMethod("");
-                }}
-              >
-                {currencies.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
+            <div className="nx-cash-card">
+              <span className="nx-cash-label">You Pay</span>
+              <div className="nx-cash-money">
+                <DepositAmountInput
+                  aria-label={`Amount in ${currency}`}
+                  autoComplete="off"
+                  disabled={!method}
+                  inputMode="decimal"
+                  onChange={setAmount}
+                  placeholder="0.00"
+                  value={amount}
+                />
+                <div className="nx-cash-currency">
+                  <CashSelect
+                    title="Pay with"
+                    value={currency}
+                    searchable
+                    choices={currencies.map((item) => ({ value: item, label: item }))}
+                    onSelect={(value) => {
+                      setCurrency(value);
+                      setMethod("");
+                    }}
+                  />
+                </div>
+              </div>
+              {asset && (
+                <div className="nx-cash-receive" aria-live="polite" aria-busy={estimate.loading}>
+                  <span className="nx-cash-label">Estimated receive</span>
+                  <p className="nx-cash-value">
+                    {estimate.loading ? (
+                      <span
+                        className="nx-cash-quote-loading"
+                        role="status"
+                        aria-label="Getting live prices"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      (offer?.destinationAmount ?? "—")
+                    )}{" "}
+                    <small>{asset.currencyCode}</small>
+                  </p>
+                  {offer && (
+                    <dl className="nx-cash-summary">
+                      <div>
+                        <dt>Fees</dt>
+                        <dd>
+                          {offer.fees.total} {offer.sourceCurrencyCode}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Payment partner</dt>
+                        <dd>{offer.provider}</dd>
+                      </div>
+                    </dl>
+                  )}
+                  {estimate.value && !offer && (
+                    <p className="nx-feedback">
+                      No provider can complete this payment. Try another amount or method.
+                    </p>
+                  )}
+                  {estimate.error && (
+                    <div className="nx-feedback" role="alert">
+                      {estimate.error}
+                      <button type="button" className="nx-secondary" onClick={estimate.retry}>
+                        Refresh prices
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {method && (
-            <label>
+            <div className="nx-cash-field">
               Payment method
-              <select value={method.method} onChange={(event) => setMethod(event.target.value)}>
-                {methods.map((item) => (
-                  <option key={item.method} value={item.method}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <CashSelect
+                title="Payment method"
+                value={method.method}
+                choices={methods.map((item) => ({ value: item.method, label: item.name }))}
+                onSelect={setMethod}
+              />
+            </div>
           )}
         </div>
         {(options.loading || routes.loading) && (
@@ -166,7 +225,7 @@ export function CashForm({ api, destination, account, onBack, onReview }: FormPr
           </div>
         )}
         <div className="nx-actions">
-          <button className="nx-primary" type="submit" disabled={!asset || !method || !valid}>
+          <button className="nx-primary" type="submit" disabled={!offer}>
             Review payment
           </button>
         </div>
