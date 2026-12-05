@@ -1,0 +1,63 @@
+.nx-review {
+  padding-block: 8px;
+}
+.nx-review h3 {
+  font: 400 16px / 20px var(--nx-body-font, system-ui);
+  padding: 12px;
+}
+.nx-review ul,
+.nx-review details,
+.nx-review > dl {
+  border-radius: 16px;
+  box-shadow: 0 0 2px 1px var(--line);
+  background: var(--card);
+  margin: 0 0 12px;
+}
+.nx-review li {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.nx-review li + li {
+  border-block-start: 1px solid var(--line);
+}
+.nx-review li span:not(.nx-asset-logo) {
+  min-width: 0;
+}
+.nx-review .nx-asset-logo {
+  flex: none;
+  border-radius: 50%;
+}
+.nx-review li b {
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: 500;
+}
+.nx-review li small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-review dl {
+  display: grid;
+  grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.2fr);
+  gap: 8px 12px;
+  padding: 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.nx-review dt {
+  color: var(--muted);
+}
+.nx-review dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.nx-review summary {
+  padding: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}

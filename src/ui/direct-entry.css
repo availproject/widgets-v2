@@ -1,0 +1,106 @@
+.nx-direct-label {
+  padding: 12px;
+  font-size: 16px;
+}
+.nx-direct-card,
+.nx-direct-out {
+  background: var(--card);
+  border-radius: 18px;
+  box-shadow:
+    0 0 2px 1px var(--line),
+    0 0 10px color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow: hidden;
+}
+.nx-direct-out {
+  padding: 16px;
+  margin-block: 16px 4px;
+}
+.nx-direct-out > div,
+.nx-direct-source,
+.nx-direct-source button,
+.nx-direct-out strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nx-direct-source {
+  justify-content: space-between;
+  padding: 12px 12px 4px;
+}
+.nx-direct-source button {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: start;
+}
+.nx-direct-source small,
+.nx-direct-out small {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+}
+.nx-direct-form input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: end;
+  font-size: 24px;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+  caret-color: var(--accent);
+}
+.nx-direct-form input:focus {
+  font-size: 36px;
+}
+.nx-direct-out input {
+  font-size: 36px;
+  line-height: 44px;
+  text-align: start;
+}
+.nx-direct-out strong {
+  background: var(--fill);
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+}
+.nx-direct-form .nx-asset-logo {
+  border-radius: 50%;
+}
+.nx-direct-available {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-direct-available button,
+.nx-direct-pick {
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-weight: 500;
+}
+.nx-direct-pick {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+}
+.nx-direct-pick:hover {
+  background: var(--fill);
+}
+.nx-direct-pick span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+  font-size: 24px;
+}

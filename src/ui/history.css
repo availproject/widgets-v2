@@ -1,15 +1,66 @@
-.nx-history > li {
-  padding-block: 14px;
+.nx-panel.nx-history-panel {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.nx-history-panel .nx-header,
+.nx-history > li,
+.nx-history-panel > .nx-feedback,
+.nx-history-empty {
+  padding: 20px;
+  container-type: inline-size;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+.nx-history-panel .nx-header {
+  gap: 12px;
+  margin-block-end: 8px;
+  padding: 12px;
+  border: 0;
+}
+.nx-history {
+  display: grid;
+  gap: 8px;
+}
+.nx-list.nx-history > li + li {
+  border: 0;
 }
 .nx-entry {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
 }
-.nx-entry .nx-copy {
-  min-inline-size: min(100%, 9em);
+.nx-history-asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.nx-history-icon {
+  display: grid;
+  flex: 0 0 40px;
+  place-items: center;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--fill);
+}
+.nx-reference {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container (max-width: 330px) {
+  .nx-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nx-entry .nx-entry-meta {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-left: 52px;
+  }
 }
 .nx-entry-meta {
   display: flex;
@@ -23,7 +74,9 @@
 }
 .nx-status {
   display: inline-block;
-  padding: 3px 9px;
+  padding: 4px 9px;
+  font-weight: 500;
+  line-height: 16px;
   background: var(--fill);
   color: var(--muted);
   border-radius: 99px;

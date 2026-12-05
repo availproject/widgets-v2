@@ -1,23 +1,24 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { formatUnits } from "viem";
+
 import { widgetError } from "../api/errors";
 import { assertDepositAmount } from "../compat/deposit-amount";
 import { assertDepositDecimals } from "../compat/deposit-units";
 import { type DirectOptions, prepareDirect } from "../execution/direct";
 import type { WalletAsset } from "../execution/wallet-asset";
 import { BalanceFreshness } from "../ui/BalanceFreshness";
-import { DepositAmountInput } from "../ui/DepositAmountInput";
-import { ScreenHeader } from "../ui/Screen";
+import { DirectEntry } from "../ui/DirectEntry";
+import { HistoryButton, ScreenHeader } from "../ui/Screen";
 import { DepositReview } from "./DepositReview";
-import { parseTokenAmount } from "./funding";
+import { assetId, parseTokenAmount } from "./funding";
 import type { DepositFlowProps } from "./types";
 import { useWalletBalance } from "./useWalletBalance";
 
 export default function WalletFundingGate({
   children,
   ...props
-}: DepositFlowProps & { children?: ReactNode }) {
+}: DepositFlowProps & { children: (seed?: DepositFlowProps["initialFunding"]) => ReactNode }) {
   const { account, provider, config, onBack } = props;
+  const [seed, setSeed] = useState<DepositFlowProps["initialFunding"]>();
   const [useRoute, setUseRoute] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState(
@@ -27,7 +28,7 @@ export default function WalletFundingGate({
   const [direct, setDirect] = useState<{ options: DirectOptions; unit: WalletAsset }>();
   const active = useRef<AbortController | null>(null);
   const destination = config.destination;
-  const chainId = destination?.chainId;
+
   const balances = useWalletBalance(provider, account, destination, !useRoute && !direct);
   const { invalidate } = balances;
   const report = props.onAction;
@@ -41,8 +42,17 @@ export default function WalletFundingGate({
   const source = balances.asset;
   const checking = !balances.updatedAt && !balances.error && !source;
   useEffect(() => () => active.current?.abort(), []);
-  if (useRoute || !destination) return children;
-  const chooseRoute = () => {
+  useEffect(() => {
+    if (!direct && balances.updatedAt && !source && !balances.error) setUseRoute(true);
+  }, [direct, balances.updatedAt, source, balances.error]);
+  if (useRoute || !destination) return children(seed);
+  const chooseRoute = (select?: "add" | "change") => {
+    if (select && source)
+      setSeed({
+        id: assetId(`EVM_${destination.chainId}`, destination.token),
+        amount: text,
+        select,
+      });
     active.current?.abort();
     setUseRoute(true);
   };
@@ -95,31 +105,27 @@ export default function WalletFundingGate({
   return (
     <section className="nx-panel">
       <ScreenHeader
-        title="Deposit from your wallet"
-        description={
-          source
-            ? `Available on network ${chainId}: ${formatUnits(source.balance, source.decimals)} ${source.symbol}`
-            : undefined
-        }
+        title={source ? `Deposit ${source.symbol}` : "Deposit from your wallet"}
+        action={<HistoryButton onClick={props.onHistory} />}
         onBack={onBack}
       />
       {checking && <p role="status">Checking the destination balance in your wallet…</p>}
-      <BalanceFreshness status={balances} onRefresh={balances.refresh} label="Wallet balance" />
-      {balances.updatedAt && !source && (
-        <p>
-          No destination funds were found on the currently connected network. Choose other funding
-          assets or check your wallet network.
-        </p>
-      )}
       {source && (
-        <div className="nx-direct-entry">
-          <DepositAmountInput
-            label={`Amount to deposit (${source.symbol})`}
-            value={text}
-            onChange={setText}
-            disabled={preparing}
-          />
-        </div>
+        <DirectEntry
+          asset={source}
+          token={destination.token}
+          logo={config.destinationToken?.logo}
+          network={destination.chainId}
+          exactOut={config.route === "exactOut"}
+          value={text}
+          setValue={setText}
+          disabled={preparing}
+          appName={config.appearance?.appName}
+          onPick={chooseRoute}
+        />
+      )}
+      {(source || balances.error) && (
+        <BalanceFreshness status={balances} onRefresh={balances.refresh} label="Wallet balance" />
       )}
       {source?.gasBalance === 0n && (
         <p role="alert">
@@ -145,9 +151,11 @@ export default function WalletFundingGate({
             {preparing ? "Checking deposit and gas…" : "Review direct deposit"}
           </button>
         )}
-        <button type="button" className="nx-secondary" onClick={chooseRoute}>
-          Choose other funding assets
-        </button>
+        {balances.error && (
+          <button type="button" className="nx-secondary" onClick={() => chooseRoute()}>
+            Choose other funding assets
+          </button>
+        )}
       </div>
     </section>
   );
