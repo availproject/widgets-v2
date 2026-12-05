@@ -1,23 +1,190 @@
-.nx-funding-control {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: center;
-  margin-block: 14px 4px;
+.nx-output-screen,
+.nx-output-screen form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
 }
-.nx-text-button {
+.nx-output-screen {
+  animation: screen-in 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.nx-output-card,
+.nx-output-head {
+  min-width: 0;
+  padding: 20px;
+  background: var(--card);
+  border-radius: max(0px, calc(var(--nx-radius, 30px) - 6px));
+  box-shadow: var(--card-shadow);
+}
+.nx-output-card {
+  display: grid;
+  gap: 14px;
+}
+.nx-output-head {
+  padding: 8px;
+}
+.nx-output-head .nx-header {
+  padding: 4px 6px;
+  margin: 0;
   border: 0;
+}
+.nx-output-line,
+.nx-output-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.nx-output-eyebrow {
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.nx-output-caption {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.nx-output-caption strong {
+  font-weight: 550;
+  color: var(--ink);
+}
+.nx-output-line > :last-child {
+  text-align: end;
+}
+.nx-output-entry input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--accent-text);
-  padding: 8px 4px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--ink);
+  font: 500 36px / 44px var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
 }
-.nx-quote-funding {
-  margin-block-start: 14px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--line);
-}
-.nx-quote-funding h3 {
+.nx-output-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 60%;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(22 22 21 / 4%);
   font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.nx-output-logo {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+}
+.nx-output-logo > .nx-figure {
+  width: 26px;
+  height: 26px;
+}
+.nx-output-network {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: grid;
+}
+.nx-output-network .nx-figure {
+  height: 12px;
+  width: 12px;
+  outline: 1px solid var(--card);
+}
+.nx-output-screen .nx-figure {
+  border-radius: 50%;
+}
+.nx-output-auto {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: 6px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: 9px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+}
+.nx-output-edit,
+.nx-output-reset {
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  color: var(--accent-text);
+  background: var(--accent-tint);
+  font: 500 12px / 20px var(--nx-body-font);
+  cursor: pointer;
+}
+.nx-output-edit:hover,
+.nx-output-reset:hover {
+  filter: brightness(0.96);
+}
+.nx-output-reset {
+  justify-self: start;
+}
+.nx-output-empty,
+.nx-output-quote-status {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 20px;
+}
+.nx-output-empty {
+  text-align: center;
+  padding-block: 8px;
+}
+.nx-output-quote-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nx-output-spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent-text);
+  animation: nx-output-turn 0.8s linear infinite;
+}
+@keyframes nx-output-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.nx-output-list {
+  list-style: none;
+  padding: 0;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.nx-output-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 10px;
+}
+.nx-output-source + .nx-output-source {
+  border-top: 1px solid var(--line);
+}
+.nx-output-required {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.nx-output-screen .nx-actions {
+  margin: 0;
+  padding: 4px;
+}
+.nx-output-screen .nx-balance-freshness {
+  margin: 2px 12px;
 }
