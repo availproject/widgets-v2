@@ -2,7 +2,9 @@
 
 From the repository root, run `pnpm install --frozen-lockfile` followed by `npm run dev`. The private workspace package imports the public widgets package entry point. Build a static deployment with `pnpm build:demo` and serve `demo/dist`.
 
-Copy `demo/.env.example` to `demo/.env.local`. The widget’s **Connect wallet** button opens Reown when `VITE_REOWN_PROJECT_ID` is set. Without a project ID it connects to an installed browser wallet. If multiple wallets announce themselves, choose one in the playground settings. Supply a Nexus client ID or onramp client source if your middleware requires one. Variables starting with `VITE_` are visible in the browser.
+Set `VITE_REOWN_PROJECT_ID` in `demo/.env.local` or the repository root’s `.env.local` or `.env`, then restart Vite. Add your playground origin to the Reown project’s allowed origins. The environment takes precedence over the demo file, and the demo file takes precedence over the repository root. Variables starting with `VITE_` are public in the browser. Supply a Nexus client ID or onramp client source in the demo environment if your middleware requires one.
+
+Use **Connect Wallet** in the app header to open Reown before choosing a funding method. The widget uses the parent’s connected account and provider, including an existing session restored on page load. Alternatively, choose a funding method and click **Continue** while disconnected. The widget calls the same parent connector, then continues with that method after connection. Clicking a connected address in the header opens Reown account management.
 
 The three examples use mainnet. The wallet examples deliver native USDC to the connected account. The Aave example supplies Base USDC to Aave V3 and credits the connected wallet as beneficiary. Live wallet actions require a supported route and network gas.
 
