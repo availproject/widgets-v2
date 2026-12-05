@@ -72,6 +72,22 @@ it("never uses a supplied account as signing authority or lets a late prompt rev
   expect(session.state.getSnapshot().account).toBeUndefined();
 });
 
+it("keeps a dismissed provider prompt available for retry", async () => {
+  const session = createHostSession();
+  const source = wallet(
+    vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce({ code: 4001 })
+      .mockResolvedValueOnce([a]),
+  );
+  await session.init(source.provider);
+  await expect(session.connect()).rejects.toMatchObject({ code: 4001 });
+  expect(session.state.getSnapshot().error).toBeUndefined();
+  await session.connect();
+  expect(session.state.getSnapshot().account).toBe(a);
+});
+
 it("keeps the configured host identity and privacy choice, and rejects unsupported networks", () => {
   function Identity() {
     const { config } = useNexus();

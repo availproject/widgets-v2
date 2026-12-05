@@ -11,6 +11,10 @@ interface HomeProps {
   onWallet: () => void;
   onCash: () => void;
   onChangeToken?: () => void;
+  selectedMethod?: "wallet" | "cash";
+  onMethodChange?: (method: "wallet" | "cash") => void;
+  opening?: boolean;
+  feedback?: string;
 }
 
 export function Home({
@@ -21,13 +25,19 @@ export function Home({
   onWallet,
   onCash,
   onChangeToken,
+  selectedMethod,
+  onMethodChange,
+  opening,
+  feedback,
 }: HomeProps) {
-  const [method, setMethod] = useState<"wallet" | "cash">();
+  const [localMethod, setLocalMethod] = useState<"wallet" | "cash">();
+  const method = onMethodChange ? selectedMethod : localMethod;
+  const select = onMethodChange ?? setLocalMethod;
   const name = useId();
   const canContinue = method === "wallet" || (method === "cash" && cashEnabled);
 
   useEffect(() => {
-    if (!cashEnabled) setMethod((selected) => (selected === "cash" ? undefined : selected));
+    if (!cashEnabled) setLocalMethod((selected) => (selected === "cash" ? undefined : selected));
   }, [cashEnabled]);
 
   return (
@@ -45,10 +55,11 @@ export function Home({
           <input
             type="radio"
             name={name}
+            disabled={opening}
             aria-labelledby={`${name}-wallet`}
             aria-describedby={`${name}-balance`}
             checked={method === "wallet"}
-            onChange={() => setMethod("wallet")}
+            onChange={() => select("wallet")}
           />
           <span className="nx-method-copy">
             <strong id={`${name}-wallet`}>Deposit with Wallet</strong>
@@ -70,10 +81,11 @@ export function Home({
             <input
               type="radio"
               name={name}
+              disabled={opening}
               aria-labelledby={`${name}-cash`}
               aria-describedby={`${name}-payments`}
               checked={method === "cash"}
-              onChange={() => setMethod("cash")}
+              onChange={() => select("cash")}
             />
             <span className="nx-method-copy">
               <strong id={`${name}-cash`}>Deposit with Cash</strong>
@@ -83,11 +95,17 @@ export function Home({
           </label>
         )}
       </fieldset>
+      {feedback && (
+        <p className="nx-feedback" role="alert">
+          {feedback}
+        </p>
+      )}
       <div className="nx-actions">
         <button
           type="button"
           className="nx-primary"
-          disabled={!canContinue}
+          disabled={!canContinue || opening}
+          aria-busy={opening || undefined}
           onClick={method === "cash" ? onCash : onWallet}
         >
           Continue
