@@ -38,15 +38,16 @@ export function Playground({
   walletChoice,
   connectionError,
 }: PlaygroundProps) {
-  const [example, setExample] = useState<Example>("base");
+  const [example, setExample] = useState<Example>("aave");
   const [route, setRoute] = useState<"exactIn" | "exactOut">("exactIn");
   const [theme, setTheme] = useState<Theme>("light");
-  const [title, setTitle] = useState("Deposit");
+  const [customTitle, setTitle] = useState<string>();
+  const title = customTitle ?? (example === "aave" ? "Deposit to Aave" : "Deposit to your wallet");
   const [color, setColor] = useState<string>();
   const deviceIsDark = useSyncExternalStore(subscribeToTheme, prefersDark);
   const defaultColor =
-    theme === "dark" || (theme === "system" && deviceIsDark) ? "#2f86ff" : "#006bf4";
-  const [cash, enableCash] = useState(false);
+    theme === "dark" || (theme === "system" && deviceIsDark) ? "#2f86ff" : "#0a6beb";
+  const [cash, enableCash] = useState(true);
   const config = useMemo<WidgetConfig>(
     () => ({
       title: title.trim() || undefined,
