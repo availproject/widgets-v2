@@ -1,43 +1,177 @@
+.nx-cash-panel {
+  position: relative;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.nx-cash-panel .nx-header,
+.nx-cash-fields,
+.nx-cash-card,
+.nx-cash-panel .nx-feedback,
+.nx-cash-panel .nx-actions {
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+}
+.nx-cash-panel .nx-header {
+  border: 0;
+  margin-block-end: 8px;
+}
+.nx-cash-panel .nx-actions {
+  padding: 8px;
+  margin-block-start: 8px;
+}
 .nx-cash-fields {
   display: grid;
   gap: 14px;
 }
-.nx-cash-fields label {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 550;
+.nx-cash-field,
+.nx-cash-summary > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
-.nx-cash-fields select {
+.nx-cash-field,
+.nx-cash-label,
+.nx-cash-summary {
+  font: 400 14px / 18px var(--nx-body-font);
+  color: var(--muted);
+}
+.nx-cash-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 5px 9px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.nx-cash-select:hover {
+  background: var(--hover);
+}
+.nx-cash-fields .nx-cash-card {
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.nx-cash-money {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nx-cash-money input,
+.nx-cash-value {
+  font: 500 31px / 36px var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
+}
+.nx-cash-money input {
+  min-width: 0;
   width: 100%;
-  min-height: 46px;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+}
+.nx-cash-currency .nx-cash-select {
+  border-radius: 999px;
+  background: var(--fill);
+  border: 0;
+}
+.nx-cash-quote {
+  margin-top: 8px;
+}
+.nx-cash-value {
+  margin-top: 6px;
+}
+.nx-cash-value small {
+  color: var(--muted);
+  font: 500 16px / 20px var(--nx-body-font);
+}
+.nx-cash-summary {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.nx-cash-quote .nx-cash-summary {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.nx-cash-summary dd {
+  margin: 0;
+  color: var(--ink);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.nx-cash-stages {
+  display: grid;
+  gap: 8px;
+}
+.nx-cash-progress-summary {
+  padding: 4px 12px 12px;
+}
+
+.nx-cash-panel:has(.nx-selector-sheet) {
+  min-height: min(500px, 80dvh);
+  overflow: clip;
+}
+.nx-cash-select svg {
+  transform: rotate(90deg);
+}
+.nx-cash-select:disabled {
+  color: var(--muted);
+}
+.nx-cash-sheet-title {
+  padding: 2px 16px 10px;
+  text-align: center;
+  font: 500 18px / 24px var(--nx-title-font);
+}
+.nx-cash-search {
+  margin: 0 12px 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--fill);
-  color: var(--ink);
 }
-.nx-cash-amount {
-  margin-block-end: 16px;
-  padding: 20px 12px 18px;
-  border-block-end: 1px solid var(--line);
+.nx-cash-choices {
+  overflow: auto;
+  padding: 0 12px 14px;
 }
-.nx-cash-summary {
-  margin-block: 16px;
-  display: grid;
-  gap: 8px;
-}
-.nx-cash-summary > div {
+.nx-cash-choices button {
   display: flex;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  text-align: start;
 }
-.nx-cash-summary dt {
-  color: var(--muted);
+.nx-cash-choices button:hover {
+  background: var(--hover);
 }
-.nx-cash-summary dd {
-  margin: 0;
-  text-align: end;
-  overflow-wrap: anywhere;
+.nx-cash-choices button[aria-pressed="true"] svg {
+  color: var(--accent-text);
+}
+.nx-cash-receive {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.nx-cash-quote-loading {
+  color: var(--accent-text);
 }

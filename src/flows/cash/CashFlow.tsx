@@ -6,7 +6,7 @@ import { recordLocalDeposit } from "../../execution/local-history";
 import type { ExecutionStep } from "../../execution/wallet";
 import { Result } from "../../ui/Result";
 import type { DepositFlowProps } from "../types";
-import { createCashClient } from "./api";
+import { type CashRequest, createCashClient } from "./api";
 import { CashForm, type Selection } from "./CashForm";
 import { CashReview } from "./CashReview";
 import { type FundingPreview, paymentActions } from "./operations";
@@ -49,6 +49,7 @@ function Checkout({
   );
   const [payment, setPayment] = useState<Payment | undefined>(restored.payment);
   const [selection, setSelection] = useState<Selection>();
+  const [draft, setDraft] = useState<CashRequest>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<ExecutionStep>();
@@ -184,6 +185,7 @@ function Checkout({
           store.clear();
           setPayment(undefined);
           setSelection(undefined);
+          setDraft(undefined);
           setError(undefined);
         }}
         onRecover={() => void perform("onramp", (signal) => openSession(payment, signal))}
@@ -213,6 +215,7 @@ function Checkout({
         error={error}
         onStart={start}
         onBack={() => {
+          setDraft(selection.request);
           setSelection(undefined);
           setError(undefined);
         }}
@@ -224,6 +227,7 @@ function Checkout({
       account={account}
       destination={destination}
       onBack={onBack}
+      draft={draft}
       onReview={setSelection}
     />
   );

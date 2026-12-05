@@ -71,6 +71,7 @@ export function PaymentStage({
   if (depositHash)
     return (
       <Result
+        cashArtwork
         status="success"
         links={receiptLink ? [receiptLink] : []}
         message={
@@ -78,13 +79,25 @@ export function PaymentStage({
             ? "Your payment reached the destination wallet."
             : "Your wallet deposit was confirmed on the destination chain."
         }
-        details={[{ label: "Transaction", value: depositHash }]}
+        transactionHash={depositHash}
+        details={[
+          ...(payment.receivedLabel
+            ? [{ label: "Deposit amount", value: payment.receivedLabel }]
+            : []),
+          { label: "Payment method", value: payment.body.paymentMethodType },
+          { label: "Payment partner", value: payment.body.provider },
+          {
+            label: "Total charged",
+            value: `${payment.body.sourceAmount} ${payment.body.sourceCurrencyCode}`,
+          },
+        ]}
         onDone={onDone}
       />
     );
   if (state && state in failureText)
     return (
       <Result
+        cashArtwork
         status="failure"
         title={
           state === "REFUNDED"
@@ -142,8 +155,20 @@ export function PaymentStage({
     },
   ];
   return (
-    <div>
-      <Progress title="Cash deposit" steps={steps} onBack={busy ? undefined : onDone} />
+    <div className="nx-cash-stages">
+      <Progress
+        title="Cash deposit"
+        steps={steps}
+        onBack={busy ? undefined : onDone}
+        summary={
+          <div className="nx-cash-progress-summary">
+            <span className="nx-cash-label">You Pay</span>
+            <p className="nx-cash-value">
+              {payment.body.sourceAmount} <small>{payment.body.sourceCurrencyCode}</small>
+            </p>
+          </div>
+        }
+      />
       <section className="nx-panel">
         <style>{styles}</style>
         {settled && (
