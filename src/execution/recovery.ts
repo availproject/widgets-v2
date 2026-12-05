@@ -62,6 +62,8 @@ export function journal(operation: string, options: RecoveryOptions) {
 }
 export type Journal = ReturnType<typeof journal>;
 
+export class RevertedTransaction extends Error {}
+
 export async function sendConfirmed(
   ctx: WalletContext,
   chain: string | number,
@@ -107,9 +109,27 @@ export async function sendConfirmed(
       params: [hash],
     });
     if (receipt && typeof receipt === "object" && "status" in receipt) {
+      if (
+        ("transactionHash" in receipt &&
+          String(receipt.transactionHash).toLowerCase() !== hash.toLowerCase()) ||
+        ("from" in receipt && String(receipt.from).toLowerCase() !== ctx.account.toLowerCase()) ||
+        ("to" in receipt && String(receipt.to).toLowerCase() !== tx.to.toLowerCase())
+      ) {
+        throw new Error(
+          "The receipt does not match the original wallet transaction. Check your wallet activity.",
+        );
+      }
+      if (receipt.status === "0x0") {
+        // A mined revert spent gas but did not transfer funds. A user-initiated retry
+        // must be allowed to produce a new transaction instead of replaying this receipt.
+        ledger.set(key);
+        throw new RevertedTransaction(
+          "The transaction reverted. Check the transaction in your wallet before trying again.",
+        );
+      }
       if (receipt.status !== "0x1")
         throw new Error(
-          "The transaction reverted. Check the transaction in your wallet before trying again.",
+          "The wallet returned an unknown transaction status. Check the original transaction before trying again.",
         );
       ledger.set(key, { state: "confirmed", hash });
       onStep?.({ ...step, chainId, hash, state: "complete" });

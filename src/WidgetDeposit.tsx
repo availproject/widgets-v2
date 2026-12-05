@@ -10,9 +10,11 @@ import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
 import { exactInFlow } from "./flows/exact-in/entry";
 import { exactOutFlow } from "./flows/exact-out/entry";
+import { FundingHome } from "./flows/FundingHome";
 import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
 import type { NexusWidgetProps } from "./NexusWidget";
+import { DepositScreenMotion } from "./ui/DepositScreenMotion";
 import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
@@ -117,9 +119,8 @@ export function WidgetDeposit({
           ? exactOutFlow
           : exactInFlow;
   const dest = config.destination;
-  const identity = [
+  const contextKey = [
     account,
-    page,
     config.route,
     dest?.chainId,
     dest?.token,
@@ -130,6 +131,7 @@ export function WidgetDeposit({
     clientId,
     config.apiBaseUrl,
   ].join("/");
+  const identity = `${contextKey}/${page}`;
   const onFlowAction = useCallback(
     (action: WidgetAction) => {
       if (
@@ -146,6 +148,19 @@ export function WidgetDeposit({
     },
     [account, api.client, onAction, page, onStart],
   );
+  const openHistory = () => {
+    onAction("history.opened");
+    setPage("history");
+  };
+  const homeProps = {
+    title:
+      config.title ??
+      (config.appearance?.appName ? `Deposit to ${config.appearance.appName}` : undefined),
+    cashEnabled: config.onramp?.enabled,
+    onWallet: () => choose("wallet"),
+    onCash: () => choose("cash"),
+    onChangeToken: changeToken,
+  };
   const flowProps =
     api.client && account && wallet.provider
       ? {
@@ -155,20 +170,23 @@ export function WidgetDeposit({
           account,
           onBack: home,
           onAction: onFlowAction,
+          onHistory: openHistory,
           onError: reportError,
           onComplete: complete,
         }
       : undefined;
-  const routedScreen =
+  const routedScreen = (
+    initialFunding?: import("./flows/types").DepositFlowProps["initialFunding"],
+  ) =>
     Flow !== undefined && flowProps ? (
-      <Flow {...flowProps} />
+      <Flow {...flowProps} initialFunding={initialFunding} />
     ) : (
       <section className="nx-panel">
         <ScreenHeader title="Deposit" onBack={home} />
         <p role="status">Routed funding is unavailable in this build.</p>
       </section>
     );
-  return (
+  const screen = (
     <WidgetErrorBoundary
       key={identity}
       onReturn={home}
@@ -177,17 +195,18 @@ export function WidgetDeposit({
       }}
     >
       {page === "home" ? (
-        <Home
-          title={config.title}
-          cashEnabled={config.onramp?.enabled}
-          onWallet={() => choose("wallet")}
-          onCash={() => choose("cash")}
-          onChangeToken={changeToken}
-          onHistory={() => {
-            onAction("history.opened");
-            setPage("history");
-          }}
-        />
+        account && wallet.provider && api.client ? (
+          <FundingHome
+            key={identity}
+            {...homeProps}
+            account={account}
+            provider={wallet.provider}
+            client={api.client}
+            destinationChain={dest?.chainId}
+          />
+        ) : (
+          <Home {...homeProps} />
+        )
       ) : !api.client ||
         !wallet.provider ||
         !account ||
@@ -231,11 +250,12 @@ export function WidgetDeposit({
             {page === "wallet" ? (
               <WalletFundingGate {...flowProps}>{routedScreen}</WalletFundingGate>
             ) : (
-              routedScreen
+              routedScreen()
             )}
           </IntentRecoveryGate>
         </Suspense>
       )}
     </WidgetErrorBoundary>
   );
+  return <DepositScreenMotion key={contextKey}>{screen}</DepositScreenMotion>;
 }

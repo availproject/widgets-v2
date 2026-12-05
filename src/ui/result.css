@@ -1,71 +1,71 @@
+.nx-result-panel {
+  padding: 8px;
+}
 .nx-outcome {
+  --result-color: var(--accent-text);
+  --result-soft: var(--accent-tint);
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 9px;
-  padding: 14px 6px;
-}
-.nx-result-mark {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  margin-block-end: 5px;
-  border-radius: 50%;
-  color: var(--accent-text);
-  background: var(--accent-tint);
+  gap: 8px;
 }
 .nx-outcome[data-outcome="success"] {
-  gap: 14px;
+  --result-color: light-dark(#12ad59, #24c56c);
+  --result-soft: light-dark(#eef9f2, #142c1e);
 }
-.nx-outcome[data-outcome="success"] .nx-result-mark {
-  position: relative;
-  width: 100%;
-  height: 150px;
-  margin: 0;
-  border-radius: 18px;
-  background: linear-gradient(color-mix(in srgb, var(--good) 8%, var(--card)), var(--fill));
-}
-.nx-outcome[data-outcome="success"] .nx-result-mark::before {
-  content: "";
-  position: absolute;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--good);
-  box-shadow:
-    0 0 0 14px color-mix(in srgb, var(--good) 14%, transparent),
-    0 0 0 28px color-mix(in srgb, var(--good) 7%, transparent);
-}
-.nx-outcome[data-outcome="success"] .nx-result-mark svg {
-  position: relative;
-  color: var(--card);
-}
-.nx-outcome[data-outcome="failure"] .nx-result-mark {
-  color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 12%, var(--card));
+.nx-outcome[data-outcome="failure"] {
+  --result-color: light-dark(#d93636, #f05a5a);
+  --result-soft: light-dark(#fef6f6, #2a1616);
 }
 .nx-outcome h2 {
-  font-size: 22px;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  padding: 14px 12px 4px;
+  font: 500 20px / 26px var(--nx-title-font);
+  letter-spacing: -0.01em;
+}
+.nx-result-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 176px;
+  border-radius: 18px;
+  background: linear-gradient(var(--result-soft), var(--band));
+}
+.nx-result-mark::before {
+  content: "";
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--result-color);
+  box-shadow:
+    0 8px 20px -4px color-mix(in srgb, var(--result-color) 45%, transparent),
+    0 0 0 16px color-mix(in srgb, var(--result-color) 12%, transparent),
+    0 0 0 32px color-mix(in srgb, var(--result-color) 7%, transparent);
+}
+.nx-result-mark svg {
+  position: relative;
+  color: white;
+  stroke-width: 2.4;
+}
+.nx-result-panel .nx-actions {
+  margin: 12px 4px 4px;
 }
 .nx-outcome p {
+  padding: 8px 12px;
   font-size: 14px;
   color: var(--muted);
 }
 .nx-details {
-  margin: 12px 0;
-  padding: 4px 12px;
-  background: var(--fill);
-  border-radius: 12px;
+  margin: 8px 0;
+  padding: 0 12px;
 }
 .nx-details > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 14px;
-  padding-block: 9px;
+  padding-block: 14px;
   font-size: 14px;
 }
 .nx-details > div + div {

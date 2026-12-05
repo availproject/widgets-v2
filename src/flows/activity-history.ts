@@ -81,6 +81,7 @@ export function activityEntries(remote: readonly ApiEntry[], local: readonly Loc
     entries.set(key, {
       id: row.request_hash,
       title: "Wallet deposit",
+      method: "wallet",
       description: row.request_hash,
       status: row.status,
       time,
@@ -93,6 +94,9 @@ export function activityEntries(remote: readonly ApiEntry[], local: readonly Loc
     entries.set(idKey(row.id), {
       id: row.id,
       title: row.kind === "cash" ? "Cash deposit" : "Direct deposit",
+      method: row.kind === "cash" ? "cash" : "wallet",
+      tone:
+        row.status === "confirmed" ? "positive" : row.status === "failed" ? "negative" : "neutral",
       status: row.status,
       amountLabel: row.amountLabel,
       description: row.hash ?? row.id,

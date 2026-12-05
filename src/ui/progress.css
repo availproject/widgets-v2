@@ -52,3 +52,17 @@
     transform: rotate(360deg);
   }
 }
+
+.nx-progress-panel {
+  padding: 8px;
+}
+.nx-progress-panel .nx-header {
+  margin-block-end: 8px;
+  padding: 12px;
+}
+.nx-progress {
+  padding: 10px 16px;
+}
+.nx-progress-panel .nx-actions {
+  margin: 4px;
+}

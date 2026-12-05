@@ -4,6 +4,7 @@ import { type ExplorerLink, ExternalLink, Icon, ScreenHeader } from "./Screen";
 export interface HistoryEntry {
   id: string;
   title: string;
+  method?: "wallet" | "cash";
   status: string;
   amountLabel?: string;
   dateLabel?: string;
@@ -28,7 +29,7 @@ export interface HistoryProps {
 
 export function History({ entries, loading = false, issues = [], onBack, onMore }: HistoryProps) {
   return (
-    <section className="nx-panel">
+    <section className="nx-panel nx-history-panel">
       <style>{styles}</style>
       <ScreenHeader title="Deposit history" onBack={onBack} />
       {issues.map((issue) => (
@@ -52,10 +53,21 @@ export function History({ entries, loading = false, issues = [], onBack, onMore 
         {entries.map((entry) => (
           <li key={entry.id}>
             <div className="nx-entry">
-              <div className="nx-copy">
-                <strong>{entry.title}</strong>
-                {entry.description && <small>{entry.description}</small>}
-                {entry.dateLabel && <small>{entry.dateLabel}</small>}
+              <div className="nx-history-asset">
+                {entry.method && (
+                  <span className="nx-history-icon" aria-hidden="true">
+                    <Icon name={entry.method === "cash" ? "card" : "wallet"} />
+                  </span>
+                )}
+                <div className="nx-copy">
+                  <strong>{entry.title}</strong>
+                  {entry.description && (
+                    <small className="nx-reference" title={entry.description}>
+                      {entry.description}
+                    </small>
+                  )}
+                  {entry.dateLabel && <small>{entry.dateLabel}</small>}
+                </div>
               </div>
               <div className="nx-entry-meta">
                 {entry.amountLabel && <strong className="nx-amount">{entry.amountLabel}</strong>}

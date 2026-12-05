@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type { Hex } from "../evm";
+import { ProgressArtwork } from "./ProgressArtwork";
 import { ReceiptHash } from "./ReceiptHash";
 import styles from "./result.css?inline";
 import { type ExplorerLink, ExternalLink, Icon } from "./Screen";
@@ -7,6 +9,8 @@ export interface ResultProps {
   status: "success" | "failure" | "pending";
   title?: string;
   message: string;
+  summary?: ReactNode;
+  cashArtwork?: boolean;
   details?: readonly { label: string; value: string }[];
   links?: readonly ExplorerLink[];
   transactionHash?: Hex;
@@ -25,6 +29,8 @@ export function Result({
   status,
   title,
   message,
+  summary,
+  cashArtwork,
   details = [],
   links = [],
   transactionHash,
@@ -34,7 +40,7 @@ export function Result({
 }: ResultProps) {
   const display = presentation[status];
   return (
-    <section className="nx-panel">
+    <section className="nx-panel nx-result-panel">
       <style>{styles}</style>
       <div
         className="nx-outcome"
@@ -42,9 +48,14 @@ export function Result({
         role={status === "failure" ? "alert" : "status"}
       >
         <h2>{title ?? display.title}</h2>
-        <span className="nx-result-mark">
-          <Icon name={display.icon} size={26} />
-        </span>
+        {cashArtwork ? (
+          <ProgressArtwork />
+        ) : (
+          <span className="nx-result-mark">
+            <Icon name={display.icon} size={status === "failure" ? 22 : 28} />
+          </span>
+        )}
+        {summary}
         <p>{message}</p>
       </div>
       {details.length > 0 && (

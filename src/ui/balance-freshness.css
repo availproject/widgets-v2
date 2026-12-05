@@ -32,3 +32,19 @@
 .nx-refresh-balances:disabled {
   color: var(--muted);
 }
+
+.nx-balance-freshness[data-fresh="true"] {
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0 8px 6px;
+}
+.nx-balance-freshness[data-fresh="true"] strong {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.nx-balance-freshness[data-fresh="true"] .nx-refresh-balances {
+  min-height: 26px;
+  padding: 3px 5px;
+  font-size: 12px;
+}

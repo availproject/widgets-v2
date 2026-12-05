@@ -43,3 +43,59 @@
   border-radius: 50%;
   font-size: 10px;
 }
+.nx-receive-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 56px;
+}
+.nx-receive-value {
+  color: var(--ink);
+  font: 300 48px / 56px var(--nx-body-font, system-ui);
+  letter-spacing: -0.03em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.nx-receive-usd {
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 22px;
+}
+.nx-digit-group {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+}
+.nx-digit-window {
+  display: inline-block;
+  overflow: hidden;
+  height: 1em;
+}
+.nx-digit-window > span {
+  display: block;
+  line-height: 1;
+}
+.nx-digit-window [data-roll] {
+  animation: nx-roll-up 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.nx-digit-window [data-roll="down"] {
+  animation-name: nx-roll-down;
+}
+@keyframes nx-roll-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+@keyframes nx-roll-down {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-digit-window [data-roll] {
+    animation: none;
+  }
+}

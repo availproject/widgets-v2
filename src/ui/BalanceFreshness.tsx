@@ -26,6 +26,9 @@ const formatTime = new Intl.DateTimeFormat(undefined, {
 export function BalanceFreshness({ label = "Balances", status, onRefresh, onObserve }: Props) {
   useEffect(() => onObserve?.(), [onObserve]);
   const time = status.updatedAt === undefined ? undefined : new Date(status.updatedAt);
+  const fresh = Boolean(
+    time && !status.refreshing && !status.error && !status.stale && !status.partial,
+  );
   const caption = status.refreshing
     ? "Checking…"
     : status.partial
@@ -38,14 +41,14 @@ export function BalanceFreshness({ label = "Balances", status, onRefresh, onObse
             ? "Up to date."
             : "Waiting for an update.";
   return (
-    <div className="nx-balance-freshness">
+    <div className="nx-balance-freshness" data-fresh={fresh}>
       <style>{styles}</style>
       <div
         className="nx-balance-summary"
         aria-live={status.error || status.partial ? "polite" : "off"}
       >
         <strong>{label}</strong>
-        <span>
+        <span className={fresh ? "nx-sr" : undefined}>
           {caption}{" "}
           {time && (
             <>

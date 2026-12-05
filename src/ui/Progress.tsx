@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { ProgressArtwork } from "./ProgressArtwork";
 import styles from "./progress.css?inline";
 import { type ExplorerLink, ExternalLink, Icon, ScreenHeader } from "./Screen";
 
@@ -18,23 +20,27 @@ const statusLabels = {
 
 export function Progress({
   title = "Deposit progress",
+  summary,
   steps,
   onRetry,
   onBack,
 }: {
   title?: string;
+  summary?: ReactNode;
   steps: readonly ProgressStep[];
   onRetry?: () => void;
   onBack?: () => void;
 }) {
   const current = steps.find((step) => step.status === "error" || step.status === "active");
   return (
-    <section className="nx-panel">
+    <section className="nx-panel nx-progress-panel">
       <style>{styles}</style>
       <ScreenHeader title={title} onBack={onBack} />
       <p role="status" className="nx-sr">
         {current ? `${current.label}. ${statusLabels[current.status]}.` : "Progress updated."}
       </p>
+      {summary}
+      <ProgressArtwork />
       <ol className="nx-list nx-progress" aria-label="Transaction steps">
         {steps.map((step) => (
           <li

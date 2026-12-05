@@ -7,13 +7,14 @@ import type { DirectOptions } from "../execution/direct";
 import { directOperationId, executeDirect } from "../execution/direct";
 import { withDirectHistory } from "../execution/local-history";
 import { receiptUrl } from "../execution/receipt-url";
-import { createRecoveryStore } from "../execution/recovery";
+import { createRecoveryStore, RevertedTransaction } from "../execution/recovery";
 import { runQuote, trackIntent } from "../execution/runner";
 import type { ExecutionStep } from "../execution/wallet";
 import type { AssetUnit } from "../execution/wallet-asset";
 import { Progress, type ProgressStep } from "../ui/Progress";
 import { Result } from "../ui/Result";
 import { ScreenHeader } from "../ui/Screen";
+import { ReviewAmount } from "./ReviewAmount";
 import { ReviewDetails } from "./review-details";
 import type { DepositFlowProps } from "./types";
 import type { FundingCatalog } from "./useFundingCatalog";
@@ -186,6 +187,8 @@ export function DepositReview({
           message:
             "Submission status needs confirmation. Check the existing intent before attempting another deposit.",
         });
+      } else if (e instanceof RevertedTransaction) {
+        setMessage(widgetError(e));
       } else if (directHash || hasWalletEffects.current) {
         setMessage(
           `${widgetError(e)} Check your wallet activity. Continuing this review reuses recorded transaction hashes.`,
@@ -202,9 +205,19 @@ export function DepositReview({
       active.current = undefined;
     }
   }
+  const amountSummary = (label: string) => (
+    <ReviewAmount
+      quote={quote}
+      direct={direct}
+      directUnit={directUnit}
+      catalog={catalog}
+      label={label}
+    />
+  );
   if (working)
     return (
       <Progress
+        summary={amountSummary("Deposit amount")}
         steps={
           steps.length
             ? steps
@@ -217,6 +230,9 @@ export function DepositReview({
     return (
       <Result
         {...outcome}
+        summary={amountSummary(
+          outcome.status === "success" && direct ? "You deposited" : "Reviewed deposit",
+        )}
         links={receipt ? [receipt] : undefined}
         details={quote ? [{ label: "Intent ID", value: quote.quoteId }] : undefined}
         onDone={onDone ?? onBack}
@@ -228,6 +244,7 @@ export function DepositReview({
   return (
     <section className="nx-panel">
       <ScreenHeader title="Review deposit" onBack={onBack} />
+      {amountSummary("You deposit")}
       <ReviewDetails directUnit={directUnit} quote={quote} direct={direct} catalog={catalog} />
       {direct?.call && (
         <p className="nx-muted">
