@@ -59,6 +59,15 @@ export function ScreenHeader({
   );
 }
 
+export function HistoryButton({ onClick }: { onClick?: () => void }) {
+  if (!onClick) return null;
+  return (
+    <button type="button" className="nx-icon" aria-label="View deposit history" onClick={onClick}>
+      <Icon name="history" size={16} />
+    </button>
+  );
+}
+
 export interface ExplorerLink {
   label: string;
   href: string;

@@ -1,80 +1,78 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { FundingLogos } from "./FundingLogos";
 import styles from "./home.css?inline";
-import { Icon, ScreenHeader } from "./Screen";
+import { ScreenHeader } from "./Screen";
 
 interface HomeProps {
   title?: string;
   balanceLabel?: string;
+  balanceLoading?: boolean;
   cashEnabled?: boolean;
   onWallet: () => void;
   onCash: () => void;
-  onHistory?: () => void;
 }
 
 export function Home({
   title = "Deposit",
   balanceLabel,
+  balanceLoading = false,
   cashEnabled = false,
   onWallet,
   onCash,
-  onHistory,
 }: HomeProps) {
-  const [method, setMethod] = useState<"wallet" | "cash" | undefined>();
+  const [method, setMethod] = useState<"wallet" | "cash">();
   const name = useId();
   const canContinue = method === "wallet" || (method === "cash" && cashEnabled);
+
+  useEffect(() => {
+    if (!cashEnabled) setMethod((selected) => (selected === "cash" ? undefined : selected));
+  }, [cashEnabled]);
+
   return (
     <section className="nx-panel nx-home">
       <style>{styles}</style>
-      <ScreenHeader
-        title={title}
-        description="Choose how to fund your deposit."
-        action={
-          onHistory && (
-            <button
-              type="button"
-              className="nx-icon"
-              aria-label="View deposit history"
-              onClick={onHistory}
-            >
-              <Icon name="history" />
-            </button>
-          )
-        }
-      />
+      <ScreenHeader title={title} description="Select a funding method" />
       <fieldset className="nx-methods">
         <legend className="nx-sr">Funding method</legend>
-        <label className="nx-row nx-method">
+        <label className="nx-method">
           <input
             type="radio"
             name={name}
+            aria-labelledby={`${name}-wallet`}
+            aria-describedby={`${name}-balance`}
             checked={method === "wallet"}
             onChange={() => setMethod("wallet")}
           />
-          <span className="nx-copy">
-            <strong>Deposit with Wallet</strong>
-            <small>
-              {balanceLabel ? `Wallet balance: ${balanceLabel}` : "Use funds in your wallet"}
+          <span className="nx-method-copy">
+            <strong id={`${name}-wallet`}>Deposit with Wallet</strong>
+            <small className="nx-method-balance" id={`${name}-balance`}>
+              Wallet balance:{" "}
+              {balanceLoading ? (
+                <span className="nx-method-loading">
+                  <span className="nx-sr">Loading</span>
+                </span>
+              ) : (
+                (balanceLabel ?? "—")
+              )}
             </small>
           </span>
-          <span className="nx-method-icon">
-            <Icon name="wallet" />
-          </span>
+          <FundingLogos method="wallet" />
         </label>
         {cashEnabled && (
-          <label className="nx-row nx-method">
+          <label className="nx-method">
             <input
               type="radio"
               name={name}
+              aria-labelledby={`${name}-cash`}
+              aria-describedby={`${name}-payments`}
               checked={method === "cash"}
               onChange={() => setMethod("cash")}
             />
-            <span className="nx-copy">
-              <strong>Deposit with Cash</strong>
-              <small>Buy crypto with local currency</small>
+            <span className="nx-method-copy">
+              <strong id={`${name}-cash`}>Deposit with Cash</strong>
+              <small id={`${name}-payments`}>Card, Apple Pay, Bank Transfer</small>
             </span>
-            <span className="nx-method-icon">
-              <Icon name="card" />
-            </span>
+            <FundingLogos method="cash" />
           </label>
         )}
       </fieldset>

@@ -1,55 +1,140 @@
+@import "./funding-logos.css";
+
 .nx-home {
   --primary-height: 52px;
+  --method-line: light-dark(#f0f0f0, #262625);
+  --method-edge: light-dark(#ededed, #2b2b29);
+  --method-muted: light-dark(#8c8c8b, #878785);
   padding: 8px;
+  font-family: var(--nx-body-font);
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 1px 2px light-dark(#16161508, #00000040),
+    0 6px 18px light-dark(#1616150a, #00000033);
+  animation: nx-method-enter 250ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
+}
+@keyframes nx-method-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 .nx-home .nx-header {
-  padding: 8px 12px 12px;
+  gap: 12px;
+  padding: 12px 14px 16px;
   margin-block-end: 16px;
+  border-color: var(--method-line);
 }
 .nx-home .nx-heading h2 {
-  font-size: 20px;
-  line-height: 24px;
+  font: 500 20px / 24px var(--nx-title-font);
+  letter-spacing: -0.01em;
 }
-.nx-home .nx-actions {
-  margin: 16px 4px 4px;
+.nx-home .nx-heading p {
+  margin-block-start: 2px;
+  color: var(--method-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
 }
 .nx-methods {
-  min-width: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--method-edge);
   border-radius: 14px;
-  border: 1px solid var(--line);
-  overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 1px 12px rgb(91 91 91 / 5%);
+  overflow: clip;
 }
 .nx-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 14px 16px;
+  background: transparent;
   cursor: pointer;
-  transition: background-color 150ms;
+  transition: background-color 150ms ease;
 }
-.nx-method:hover {
-  background: var(--shell);
+.nx-method:not(:last-child) {
+  border-block-end: 1px solid var(--method-line);
 }
-.nx-method:has(:checked) {
-  background: var(--accent-tint);
+@media (hover: hover) {
+  .nx-method:hover {
+    background-color: light-dark(rgb(0 0 0 / 2%), rgb(255 255 255 / 3%));
+  }
 }
 .nx-method input {
-  margin: 0;
+  appearance: none;
+  display: inline-block;
+  flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  flex: 0 0 auto;
-  accent-color: var(--accent-text);
+  border: 1.5px solid var(--method-edge);
+  border-radius: 50%;
+  margin: 0;
+  background: var(--card);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    border-width 150ms ease;
 }
-.nx-method strong {
+.nx-method input:checked {
+  border: 5px solid var(--accent);
+}
+.nx-method-copy {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.nx-method-copy strong {
   font-size: 16px;
   font-weight: 500;
   line-height: 20px;
 }
-.nx-method-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 34px;
-  height: 36px;
-  color: var(--muted);
+.nx-method-copy small {
+  color: var(--method-muted);
+  font-size: 14px;
+  line-height: 18px;
 }
-.nx-method:has(:checked) .nx-method-icon {
-  color: var(--accent-text);
+.nx-method-copy .nx-method-balance {
+  font-size: 13px;
+  line-height: 16px;
+}
+.nx-method-loading {
+  display: inline-block;
+  height: 14px;
+  width: 48px;
+  vertical-align: text-bottom;
+  border-radius: 4px;
+  background: var(--fill);
+}
+.nx-home .nx-actions {
+  margin: 16px 4px 4px;
+}
+.nx-home .nx-primary {
+  height: 52px;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+.nx-home .nx-primary:hover:enabled {
+  filter: none;
+}
+.nx-home .nx-primary:disabled {
+  background: light-dark(#f3f3f3, #292928);
+  color: var(--method-muted);
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .nx-method input {
+    appearance: auto;
+  }
 }

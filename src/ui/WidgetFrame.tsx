@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
+import { registerWidgetFont } from "./fonts/register";
 import styles from "./widget.css?inline";
 
 export interface Appearance {
@@ -40,7 +41,10 @@ export function WidgetFrame({
 }) {
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   const mount = useCallback((host: HTMLDivElement | null) => {
-    if (host) setRoot(host.shadowRoot ?? host.attachShadow({ mode: "open" }));
+    if (host) {
+      registerWidgetFont(host.ownerDocument);
+      setRoot(host.shadowRoot ?? host.attachShadow({ mode: "open" }));
+    }
   }, []);
   const style: FrameStyle = {
     "--nx-brand": appearance.primaryColor,

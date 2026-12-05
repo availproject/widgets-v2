@@ -1,0 +1,36 @@
+.nx-funding-logos {
+  display: flex;
+  flex: 0 0 89px;
+  align-items: center;
+  justify-content: center;
+  width: 89px;
+  height: 36px;
+  border-radius: 999px;
+  overflow: clip;
+}
+.nx-funding-logos > span {
+  position: relative;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  outline: 1.5px solid var(--card);
+  background: #f2f2f2 var(--funding-artwork) no-repeat 0 0 / 192px 32px;
+}
+.nx-funding-logos > span + span {
+  margin-left: -4px;
+}
+.nx-funding-logos > :nth-child(2) {
+  background-position-x: -32px;
+}
+.nx-funding-logos > :nth-child(3) {
+  background-position-x: -64px;
+}
+.nx-funding-logos[data-method="cash"] > :first-child {
+  background-position-x: -96px;
+}
+.nx-funding-logos[data-method="cash"] > :nth-child(2) {
+  background-position-x: -128px;
+}
+.nx-funding-logos[data-method="cash"] > :nth-child(3) {
+  background-position-x: -160px;
+}
