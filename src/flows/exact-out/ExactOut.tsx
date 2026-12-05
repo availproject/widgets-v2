@@ -1,17 +1,16 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
-import { DepositAmountInput } from "../../ui/DepositAmountInput";
-import { DepositDestination } from "../../ui/DepositDestination";
-import { ScreenHeader } from "../../ui/Screen";
+import { HistoryButton, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
 import { hasDirectCandidate } from "./directFunding";
+import { ExactOutAmount } from "./ExactOutAmount";
 import { ExactOutState } from "./ExactOutState";
 import styles from "./exact-out.css?inline";
+import { FundingSources } from "./FundingSources";
 import { resolveSources } from "./fundingRequest";
-import { QuoteFunding } from "./QuoteFunding";
 import { SourcePicker } from "./SourcePicker";
 import { useExactOutQuote } from "./useExactOutQuote";
 
@@ -25,11 +24,13 @@ function AmountForm({
   freshness: ReactNode;
 }) {
   const { onAction, onBack } = props;
-  const [text, setText] = useState(props.config.prefill?.amount ?? "");
+  const [text, setText] = useState(
+    props.initialFunding?.amount ?? props.config.prefill?.amount ?? "",
+  );
   const [manual, setManual] = useState<string[]>();
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState(Boolean(props.initialFunding));
   const [review, setReview] = useState(false);
-  const [requote, setRequote] = useState(false);
+  const [requote, setRequote] = useState(Boolean(text));
   const { quote, direct, busy, error, offerRoute, request, reset } = useExactOutQuote(
     props,
     catalog,
@@ -38,7 +39,7 @@ function AmountForm({
   );
   const selected =
     manual ?? quote?.input.map((leg) => assetId(leg.chainId, leg.tokenAddress)) ?? [];
-  // Refresh a previously priced route after edits. Wallet network changes require a click.
+  // Price valid routed edits after a pause. Direct wallet checks require an explicit action.
   useEffect(() => {
     if (!requote || picker || !text || manual?.length === 0) return;
     try {
@@ -70,11 +71,12 @@ function AmountForm({
     return () => clearTimeout(timer);
   }, [quote, review, picker, reset, request, onAction]);
   const invalidate = () => {
-    setRequote((current) => current || Boolean(quote));
+    setRequote(true);
     reset();
   };
   const editAmount = () => {
     setReview(false);
+    setRequote(true);
     reset();
   };
   if (direct || (review && quote?.isExecutable)) {
@@ -92,10 +94,83 @@ function AmountForm({
       />
     );
   }
-  if (picker) {
-    return (
-      <>
-        {freshness}
+  return (
+    <div className="nx-funding-sheet-host">
+      <style>{styles}</style>
+      <section className="nx-output-screen" inert={picker}>
+        <div className="nx-output-head">
+          <ScreenHeader
+            title={`Deposit ${catalog.token.symbol}`}
+            onBack={onBack}
+            action={<HistoryButton onClick={props.onHistory} />}
+          />
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setRequote(false);
+            if (quote?.isExecutable && Number(quote.expiry) * 1000 > Date.now()) setReview(true);
+            else void request();
+          }}
+        >
+          <ExactOutAmount
+            catalog={catalog}
+            quote={quote}
+            value={text}
+            onChange={(value) => {
+              setText(value);
+              invalidate();
+            }}
+          />
+          <FundingSources
+            catalog={catalog}
+            manual={manual}
+            quote={quote}
+            busy={busy}
+            onEdit={() => {
+              if (busy) reset();
+              setPicker(true);
+            }}
+            onAuto={() => {
+              setManual(undefined);
+              invalidate();
+              onAction("sources.changed");
+            }}
+          />
+          {freshness}
+          {error && (
+            <p className="nx-feedback" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="nx-actions">
+            {offerRoute && (
+              <button type="button" className="nx-secondary" onClick={() => void request(true)}>
+                Check an intent route instead
+              </button>
+            )}
+            <button
+              className="nx-primary"
+              type="submit"
+              disabled={
+                !text.trim() ||
+                busy ||
+                manual?.length === 0 ||
+                Boolean(quote && !quote.isExecutable)
+              }
+            >
+              {busy
+                ? "Checking funding…"
+                : quote
+                  ? "Review deposit"
+                  : error
+                    ? "Check funding again"
+                    : "Check funding"}
+            </button>
+          </div>
+        </form>
+      </section>
+      {picker && (
         <SourcePicker
           catalog={catalog}
           selected={selected}
@@ -108,109 +183,8 @@ function AmountForm({
             onAction("sources.changed");
           }}
         />
-      </>
-    );
-  }
-  const chain = catalog.chains.find((item) => item.chainId === catalog.token.chainId);
-  return (
-    <section className="nx-panel">
-      <style>{styles}</style>
-      <ScreenHeader title={`Deposit ${catalog.token.symbol}`} onBack={onBack} />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          setRequote(false);
-          if (quote?.isExecutable) setReview(true);
-          else void request();
-        }}
-      >
-        <DepositDestination
-          symbol={catalog.token.symbol}
-          chainName={chain?.name ?? catalog.token.chainId}
-          tokenLogo={catalog.token.logo}
-          chainLogo={chain?.logo}
-        >
-          <DepositAmountInput
-            label="Amount to deposit"
-            value={text}
-            onChange={(value) => {
-              setText(value);
-              invalidate();
-            }}
-          />
-        </DepositDestination>
-        <div className="nx-funding-control">
-          <span className="nx-copy">
-            <strong>Funding assets</strong>
-            <small>
-              {manual === undefined ? "Selected automatically" : `${manual.length} selected`}
-            </small>
-          </span>
-          <button
-            type="button"
-            className="nx-text-button"
-            onClick={() => {
-              if (busy) reset();
-              setPicker(true);
-            }}
-          >
-            Change
-          </button>
-        </div>
-        {manual !== undefined && (
-          <button
-            type="button"
-            className="nx-text-button"
-            onClick={() => {
-              setManual(undefined);
-              invalidate();
-              onAction("sources.changed");
-            }}
-          >
-            Use automatic selection
-          </button>
-        )}
-        {manual?.length === 0 && (
-          <p className="nx-feedback" role="status">
-            Select a funding asset or use automatic selection.
-          </p>
-        )}
-        {freshness}
-        {quote && <QuoteFunding quote={quote} balances={catalog.balances} />}
-        {busy && (
-          <p className="nx-feedback nx-muted" role="status">
-            Checking funding for your deposit…
-          </p>
-        )}
-        {error && (
-          <p className="nx-feedback" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="nx-actions">
-          {offerRoute && (
-            <button type="button" className="nx-secondary" onClick={() => void request(true)}>
-              Check an intent route instead
-            </button>
-          )}
-          <button
-            className="nx-primary"
-            type="submit"
-            disabled={
-              !text.trim() || busy || manual?.length === 0 || Boolean(quote && !quote.isExecutable)
-            }
-          >
-            {busy
-              ? "Checking funding…"
-              : quote
-                ? "Review deposit"
-                : error
-                  ? "Check funding again"
-                  : "Check funding"}
-          </button>
-        </div>
-      </form>
-    </section>
+      )}
+    </div>
   );
 }
 
