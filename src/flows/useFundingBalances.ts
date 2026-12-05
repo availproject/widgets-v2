@@ -9,12 +9,7 @@ const empty: BalanceSnapshot = { stale: true, refreshing: false, invalidation: 0
 const noChanges = () => () => {};
 const emptySnapshot = () => empty;
 
-export function useFundingBalances(
-  client: IntentClient,
-  address: string,
-  enabled: boolean,
-  loadRemote = true,
-) {
+export function useFundingBalances(client: IntentClient, address: string, enabled: boolean) {
   const account = address.toLowerCase();
   const subscribe = useCallback(
     (notify: () => void) => client.subscribeBalances(account, notify),
@@ -51,7 +46,7 @@ export function useFundingBalances(
     if (controller.current) load(true, controller.current.signal);
   }, [load]);
   useEffect(() => {
-    if (!enabled || !loadRemote) return;
+    if (!enabled) return;
     const active = new AbortController();
     controller.current = active;
     setManualNotice(undefined);
@@ -60,12 +55,12 @@ export function useFundingBalances(
       active.abort();
       controller.current = null;
     };
-  }, [enabled, loadRemote, load]);
+  }, [enabled, load]);
   const visibleFundingScreen = observers > 0 || !snapshot.data;
   const { invalidation } = snapshot;
   // biome-ignore lint/correctness/useExhaustiveDependencies: explicit cache invalidation requests a fresh read while this screen is visible.
   useEffect(() => {
-    if (!enabled || !loadRemote || !visibleFundingScreen || !controller.current) return;
+    if (!enabled || !visibleFundingScreen || !controller.current) return;
     const active = controller.current;
     const passiveRefresh = () => {
       if (!client.peekBalances(account).refreshing) load(false, active.signal);
@@ -74,14 +69,14 @@ export function useFundingBalances(
     return watchBalanceVisibility(passiveRefresh, () => {
       if (navigator.onLine === false) setManualNotice("Reconnect to the internet to refresh.");
     });
-  }, [enabled, loadRemote, visibleFundingScreen, invalidation, load, account, client]);
+  }, [enabled, visibleFundingScreen, invalidation, load, account, client]);
   const expired = Boolean(
     snapshot.data && snapshot.stale && !snapshot.error && !snapshot.partial && !snapshot.refreshing,
   );
   useEffect(() => {
-    if (enabled && loadRemote && visibleFundingScreen && expired && controller.current)
+    if (enabled && visibleFundingScreen && expired && controller.current)
       load(false, controller.current.signal);
-  }, [enabled, loadRemote, visibleFundingScreen, expired, load]);
+  }, [enabled, visibleFundingScreen, expired, load]);
   const error = manualNotice ?? (snapshot.error ? widgetError(snapshot.error) : undefined);
   const balanceStatus: BalanceFreshnessStatus = {
     updatedAt: snapshot.updatedAt,

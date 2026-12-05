@@ -211,16 +211,9 @@ export function WidgetDeposit({
     >
       {visiblePage === "home" ? (
         account && wallet.provider && api.client ? (
-          <FundingHome
-            key={identity}
-            {...homeProps}
-            account={account}
-            provider={wallet.provider}
-            client={api.client}
-            destinationChain={dest?.chainId}
-          />
+          <FundingHome key={identity} {...homeProps} account={account} client={api.client} />
         ) : (
-          <Home {...homeProps} />
+          <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
         )
       ) : !api.client ||
         !wallet.provider ||

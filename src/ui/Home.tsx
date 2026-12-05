@@ -3,6 +3,9 @@ import { FundingLogos } from "./FundingLogos";
 import styles from "./home.css?inline";
 import { Icon, ScreenHeader } from "./Screen";
 
+const balanceDescription =
+  "USD value of supported holdings available for funding after native gas reserves.";
+
 interface HomeProps {
   title?: string;
   balanceLabel?: string;
@@ -57,13 +60,13 @@ export function Home({
             name={name}
             disabled={opening}
             aria-labelledby={`${name}-wallet`}
-            aria-describedby={`${name}-balance`}
+            aria-describedby={`${name}-balance ${name}-balance-description`}
             checked={method === "wallet"}
             onChange={() => select("wallet")}
           />
           <span className="nx-method-copy">
             <strong id={`${name}-wallet`}>Deposit with Wallet</strong>
-            <small className="nx-method-balance" id={`${name}-balance`}>
+            <small className="nx-method-balance" id={`${name}-balance`} title={balanceDescription}>
               Wallet balance:{" "}
               {balanceLoading ? (
                 <span className="nx-method-loading">
@@ -73,6 +76,9 @@ export function Home({
                 (balanceLabel ?? "—")
               )}
             </small>
+            <span className="nx-sr" id={`${name}-balance-description`}>
+              {balanceDescription}
+            </span>
           </span>
           <FundingLogos method="wallet" />
         </label>
