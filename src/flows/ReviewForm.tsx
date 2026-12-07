@@ -9,14 +9,14 @@ export function ReviewForm({
   direct,
   quote,
   catalog,
-  classic,
+  exactOutput,
   appName,
   onBack,
   history,
   children,
 }: ReviewData & {
   values: ReviewValues;
-  classic: boolean;
+  exactOutput: boolean;
   appName?: string;
   onBack(): void;
   history: ReactNode;
@@ -36,7 +36,7 @@ export function ReviewForm({
       <ReviewDetails
         values={values}
         appName={appName}
-        classic={classic}
+        exactOutput={exactOutput}
         quote={quote}
         direct={direct}
         catalog={catalog}

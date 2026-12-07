@@ -106,7 +106,7 @@ export function ReviewDetails({
   directFee,
   receipt = false,
   success = false,
-  classic = false,
+  exactOutput = false,
   reference,
   appName,
 }: ReviewData & {
@@ -114,7 +114,7 @@ export function ReviewDetails({
   directFee?: string;
   receipt?: boolean;
   success?: boolean;
-  classic?: boolean;
+  exactOutput?: boolean;
   reference?: ReactNode;
   appName?: string;
 }) {
@@ -129,7 +129,7 @@ export function ReviewDetails({
   const usd = priced
     ? sources.reduce((total, source) => total + (source.value ?? 0), 0)
     : undefined;
-  const aggregate = classic || !single;
+  const aggregate = exactOutput || !single;
   const sourceCount = `${sources.length} asset${single ? "" : "s"}`;
   const tokenCount = `${sources.length} token${single ? "" : "s"}`;
   const place = appName?.trim() || output.chain;
@@ -233,7 +233,7 @@ export function ReviewDetails({
           </dl>
         </Row>
       )}
-      {!receipt && quote && classic && (
+      {!receipt && quote && exactOutput && (
         <Row
           title="Swap Buffer"
           sub="The quote does not specify a refund buffer"

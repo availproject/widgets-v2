@@ -235,7 +235,7 @@ export function DepositReview({
       }}
     />
   );
-  const classic = config.route === "exactOut";
+  const exactOutput = config.route === "exactOut";
   const amountSummary = (label: string, seconds?: number) => (
     <ReviewAmount
       output={values.output}
@@ -247,7 +247,6 @@ export function DepositReview({
   if (working)
     return (
       <Progress
-        classic={classic}
         action={historyAction}
         summary={amountSummary(
           `${config.appearance?.appName ?? values.output?.chain ?? "Destination"} receives`,
@@ -267,7 +266,6 @@ export function DepositReview({
       <Result
         status={outcome.status}
         message={outcome.message}
-        classic={classic}
         action={historyAction}
         title={
           outcome.status === "success"
@@ -287,7 +285,7 @@ export function DepositReview({
             directFee={outcome.directFee}
             quote={quote}
             catalog={catalog}
-            classic={classic}
+            exactOutput={exactOutput}
             appName={config.appearance?.appName}
             reference={
               <ReceiptReference
@@ -312,7 +310,7 @@ export function DepositReview({
       direct={direct}
       quote={quote}
       catalog={catalog}
-      classic={classic}
+      exactOutput={exactOutput}
       appName={config.appearance?.appName}
       onBack={onBack}
       history={historyAction}

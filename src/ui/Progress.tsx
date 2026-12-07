@@ -23,7 +23,6 @@ export function Progress({
   summary,
   steps,
   spend,
-  classic,
   action,
   onRetry,
   onBack,
@@ -31,7 +30,6 @@ export function Progress({
   title?: string;
   summary?: ReactNode;
   spend?: ReactNode;
-  classic?: boolean;
   action?: ReactNode;
   steps: readonly ProgressStep[];
   onRetry?: () => void;
@@ -44,15 +42,16 @@ export function Progress({
   return (
     <section className="nx-panel nx-progress-panel">
       <style>{styles}</style>
-      {spend && !classic ? (
+      {spend ? (
         <h2 className="nx-sr">Depositing…</h2>
       ) : (
-        <ScreenHeader title={spend ? "Depositing…" : title} onBack={onBack} action={action} />
+        <ScreenHeader title={title} onBack={onBack} action={action} />
       )}
       <p role="status" className="nx-sr">
         {current ? `${current.label}. ${statusLabels[current.status]}.` : "Progress updated."}
       </p>
       <div className={spend ? "nx-progress-card" : undefined}>
+        {spend && action && <div className="nx-journey-action">{action}</div>}
         {summary}
         <ProgressArtwork />
         {spend}

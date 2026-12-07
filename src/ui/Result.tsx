@@ -12,7 +12,6 @@ export interface ResultProps {
   summary?: ReactNode;
   cashArtwork?: boolean;
   breakdown?: ReactNode;
-  classic?: boolean;
   action?: ReactNode;
   details?: readonly { label: string; value: string }[];
   links?: readonly ExplorerLink[];
@@ -35,7 +34,6 @@ export function Result({
   summary,
   cashArtwork,
   breakdown,
-  classic,
   action,
   details = [],
   links = [],
@@ -48,17 +46,12 @@ export function Result({
   return (
     <section className="nx-panel nx-result-panel">
       <style>{styles}</style>
-      {classic && (
-        <header className="nx-header">
-          <h2>{title ?? display.title}</h2>
-          {action}
-        </header>
-      )}
       <div
         className="nx-outcome"
         data-outcome={status}
         role={status === "failure" ? "alert" : "status"}
       >
+        {action && <div className="nx-journey-action">{action}</div>}
         <h2>{title ?? display.title}</h2>
         {cashArtwork ? (
           <ProgressArtwork />
