@@ -70,3 +70,22 @@ it("keeps old or incomplete receipts unavailable instead of publishing a partial
     confirmedGasLabel({ ...checkpoint, receiptGas: { [one]: "0", [two]: "0" } }, currency),
   ).toBe("0 ETH");
 });
+
+it("keeps the gas for a reverted attempt after its transaction becomes retryable", () => {
+  let checkpoint: Checkpoint | undefined;
+  const ledger = journal("direct", {
+    collectReceiptGas: true,
+    saveCheckpoint(next) {
+      checkpoint = next;
+    },
+  });
+  const mined = (hash: Hex, effectiveGasPrice?: string) => ({
+    hash,
+    receipt: { transactionHash: hash, gasUsed: "0x5208", effectiveGasPrice },
+  });
+  ledger.set("deposit", undefined, mined(one, "0x1"));
+  ledger.set("deposit", { state: "confirmed", hash: two }, mined(two, "0x2"));
+  expect(confirmedGasLabel(checkpoint)).toBe("63000 native base units");
+  ledger.set("deposit", { state: "confirmed", hash: two }, mined(two));
+  expect(confirmedGasLabel(checkpoint)).toBeUndefined();
+});

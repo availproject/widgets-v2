@@ -11,7 +11,11 @@ export function confirmedGasLabel(
   const fees = checkpoint?.receiptGas;
   if (!fees || !checkpoint || checkpoint.transactions.deposit?.state !== "confirmed") return;
   for (const transaction of Object.values(checkpoint.transactions)) {
-    if (transaction.state !== "confirmed" || !Object.hasOwn(fees, transaction.hash.toLowerCase()))
+    if (
+      transaction?.state !== "confirmed" ||
+      typeof transaction.hash !== "string" ||
+      !Object.hasOwn(fees, transaction.hash.toLowerCase())
+    )
       return;
   }
   let total = 0n;

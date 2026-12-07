@@ -59,7 +59,7 @@ function executionGas(hash: Hex, receipt: object): string | null {
     typeof value === "string" && /^0x(?:0|[1-9a-f][a-f0-9]{0,63})$/i.test(value);
   const used = "gasUsed" in receipt ? receipt.gasUsed : undefined;
   const price = "effectiveGasPrice" in receipt ? receipt.effectiveGasPrice : undefined;
-  if (!quantity(used) || !quantity(price) || used === "0x0") return null;
+  if (!quantity(used) || !quantity(price) || BigInt(String(used)) === 0n) return null;
   return String(BigInt(String(used)) * BigInt(String(price)));
 }
 
@@ -82,7 +82,7 @@ export function journal(operation: string, options: RecoveryOptions) {
       const paid = executionGas(mined.hash, mined.receipt);
       snapshot.receiptGas = {
         ...snapshot.receiptGas,
-        [hash]: paid ?? snapshot.receiptGas?.[hash] ?? null,
+        [hash]: paid,
       };
     }
     options.saveCheckpoint?.(snapshot);
