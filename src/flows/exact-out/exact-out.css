@@ -1,3 +1,5 @@
+@import "./pay-with.css";
+
 .nx-output-screen,
 .nx-output-screen form {
   display: grid;
@@ -111,50 +113,6 @@
 }
 .nx-output-reset {
   justify-self: start;
-}
-.nx-output-empty,
-.nx-output-quote-status {
-  font-size: 14px;
-  color: var(--muted);
-  line-height: 20px;
-}
-.nx-output-quote-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.nx-output-spinner {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  border-top-color: var(--accent-text);
-  animation: nx-output-turn 0.8s linear infinite;
-}
-@keyframes nx-output-turn {
-  to {
-    transform: rotate(1turn);
-  }
-}
-.nx-output-list {
-  list-style: none;
-  padding: 0;
-  max-height: 230px;
-  overflow-y: auto;
-}
-.nx-output-source {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-block: 10px;
-}
-.nx-output-source + .nx-output-source {
-  border-top: 1px solid var(--line);
-}
-.nx-output-required {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 /* The exact-output form uses the original patterned shell and compact cards. */
 .nx-frame[data-surface="inline"]:has(.nx-output-host):not(:has(.nx-destination-picker)),
