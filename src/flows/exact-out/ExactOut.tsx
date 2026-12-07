@@ -1,13 +1,13 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
-import { HistoryButton, ScreenHeader } from "../../ui/Screen";
+import { HistoryButton } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId, parseTokenAmount } from "../funding";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
+import backdrop from "./card-bg.png?url&no-inline";
 import { hasDirectCandidate } from "./directFunding";
 import { ExactOutAmount } from "./ExactOutAmount";
-import { ExactOutState } from "./ExactOutState";
 import styles from "./exact-out.css?inline";
 import { FundingSources } from "./FundingSources";
 import { resolveSources } from "./fundingRequest";
@@ -18,17 +18,19 @@ function AmountForm({
   props,
   catalog,
   freshness,
+  catalogError,
+  refresh,
 }: {
   props: DepositFlowProps;
-  catalog: FundingCatalog;
+  catalog?: FundingCatalog;
+  catalogError?: string;
   freshness: ReactNode;
+  refresh: () => void;
 }) {
   const { onAction, onBack } = props;
-  const [text, setText] = useState(
-    props.initialFunding?.amount ?? props.config.prefill?.amount ?? "",
-  );
+  const [text, setText] = useState(props.config.prefill?.amount ?? "");
   const [manual, setManual] = useState<string[]>();
-  const [picker, setPicker] = useState(Boolean(props.initialFunding));
+  const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
   const [requote, setRequote] = useState(Boolean(text));
   const { quote, direct, busy, error, offerRoute, request, reset } = useExactOutQuote(
@@ -41,7 +43,8 @@ function AmountForm({
     manual ?? quote?.input.map((leg) => assetId(leg.chainId, leg.tokenAddress)) ?? [];
   // Price valid routed edits after a pause. Direct wallet checks require an explicit action.
   useEffect(() => {
-    if (!requote || picker || !text || manual?.length === 0) return;
+    if (!catalog || !requote || catalog.walletOnly || picker || !text || manual?.length === 0)
+      return;
     try {
       const amount = parseTokenAmount(text, catalog.token.decimals);
       if (hasDirectCandidate(catalog, amount, resolveSources(manual, catalog.balances))) return;
@@ -79,7 +82,7 @@ function AmountForm({
     setRequote(true);
     reset();
   };
-  if (direct || (review && quote?.isExecutable)) {
+  if (catalog && (direct || (review && quote?.isExecutable))) {
     return (
       <DepositReview
         {...props}
@@ -94,20 +97,44 @@ function AmountForm({
       />
     );
   }
+  const symbol = catalog?.token.symbol ?? props.config.destinationToken?.symbol;
   return (
-    <div className="nx-funding-sheet-host">
+    <div
+      className="nx-funding-sheet-host nx-output-host"
+      style={{ "--nx-output-art": `url("${backdrop}")` } as CSSProperties}
+    >
       <style>{styles}</style>
-      <section className="nx-output-screen" inert={picker}>
-        <div className="nx-output-head">
-          <ScreenHeader
-            title={`Deposit ${catalog.token.symbol}`}
-            onBack={onBack}
-            action={<HistoryButton onClick={props.onHistory} />}
-          />
-        </div>
+      <section className="nx-output-screen" inert={Boolean(catalog && picker)}>
+        <header className="nx-header nx-output-head">
+          <button type="button" className="nx-output-back" aria-label="Go back" onClick={onBack}>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m12 5-7 7 7 7M5 12h15" />
+            </svg>
+          </button>
+          <h2>
+            {props.config.title ??
+              (props.config.appearance?.appName
+                ? `Deposit on ${props.config.appearance.appName}`
+                : symbol
+                  ? `Deposit ${symbol}`
+                  : "Deposit")}
+          </h2>
+          <HistoryButton onClick={props.onHistory} />
+        </header>
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!catalog) return;
             setRequote(false);
             if (quote?.isExecutable && Number(quote.expiry) * 1000 > Date.now()) setReview(true);
             else void request();
@@ -116,28 +143,48 @@ function AmountForm({
           <ExactOutAmount
             catalog={catalog}
             quote={quote}
+            configuredToken={props.config.destinationToken}
             value={text}
+            onChangeDestination={props.onChangeDestination}
+            onRefresh={catalog || catalogError ? refresh : undefined}
             onChange={(value) => {
               setText(value);
               invalidate();
             }}
           />
-          <FundingSources
-            catalog={catalog}
-            manual={manual}
-            quote={quote}
-            busy={busy}
-            onEdit={() => {
-              if (busy) reset();
-              setPicker(true);
-            }}
-            onAuto={() => {
-              setManual(undefined);
-              invalidate();
-              onAction("sources.changed");
-            }}
-          />
-          {freshness}
+          {catalog ? (
+            <FundingSources
+              catalog={catalog}
+              manual={manual}
+              quote={quote}
+              busy={busy}
+              canEdit={Boolean(text.trim()) && !catalog.walletOnly}
+              onEdit={() => {
+                if (busy) reset();
+                setPicker(true);
+              }}
+              onAuto={() => {
+                setManual(undefined);
+                invalidate();
+                onAction("sources.changed");
+              }}
+            />
+          ) : (
+            <section className="nx-output-card nx-output-sources" aria-label="Funding assets">
+              <div className="nx-output-line">
+                <h3 className="nx-output-eyebrow">Pay with</h3>
+                {catalogError && (
+                  <button type="button" className="nx-output-edit" onClick={refresh}>
+                    Try again
+                  </button>
+                )}
+              </div>
+              <p className="nx-output-empty" role={catalogError ? "alert" : "status"}>
+                {catalogError ?? "Loading funding assets…"}
+              </p>
+            </section>
+          )}
+          {catalog && freshness}
           {error && (
             <p className="nx-feedback" role="alert">
               {error}
@@ -153,24 +200,31 @@ function AmountForm({
               className="nx-primary"
               type="submit"
               disabled={
-                !text.trim() ||
+                !catalog ||
+                !Number(text) ||
                 busy ||
                 manual?.length === 0 ||
                 Boolean(quote && !quote.isExecutable)
               }
             >
-              {busy
-                ? "Checking funding…"
-                : quote
-                  ? "Review deposit"
-                  : error
-                    ? "Check funding again"
-                    : "Check funding"}
+              {!Number(text)
+                ? "Enter amount"
+                : !catalog
+                  ? catalogError
+                    ? "Funding unavailable"
+                    : "Loading funding assets…"
+                  : busy
+                    ? "Checking funding…"
+                    : quote
+                      ? "Review deposit"
+                      : error
+                        ? "Check funding again"
+                        : "Check funding"}
             </button>
           </div>
         </form>
       </section>
-      {picker && (
+      {catalog && picker && (
         <SourcePicker
           catalog={catalog}
           selected={selected}
@@ -190,16 +244,7 @@ function AmountForm({
 
 export default function ExactOut(props: DepositFlowProps) {
   const { catalog, error, retry, balanceStatus, refreshBalances, observeBalances } =
-    useFundingCatalog(props.client, props.account, props.config.destination);
-  if (!catalog)
-    return (
-      <ExactOutState
-        loading={!error}
-        message={error ?? "Loading your deposit asset and wallet balances…"}
-        onBack={props.onBack}
-        onRetry={error ? retry : undefined}
-      />
-    );
+    useFundingCatalog(props);
   const destination = props.config.destination;
   const sessionKey = [
     props.account,
@@ -212,6 +257,8 @@ export default function ExactOut(props: DepositFlowProps) {
       key={sessionKey}
       props={props}
       catalog={catalog}
+      catalogError={error}
+      refresh={catalog ? refreshBalances : retry}
       freshness={
         <BalanceFreshness
           status={balanceStatus}

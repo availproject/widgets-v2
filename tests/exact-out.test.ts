@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Balance, Token } from "../src/api/types";
+import { portfolioPortionUsd } from "../src/flows/exact-out/amount-shortcut";
 import { hasDirectCandidate } from "../src/flows/exact-out/directFunding";
 import {
   assertSelectedFunding,
@@ -69,4 +70,13 @@ describe("exact output funding", () => {
     expect(hasDirectCandidate(stale, 1000002n, [alternative])).toBe(false);
     expect(hasDirectCandidate(catalog, 5n, [alternative])).toBe(false);
   });
+});
+
+it("sets exact-output shortcuts from the total portfolio value with no implicit cap", () => {
+  expect(portfolioPortionUsd(99.45, 25, false)).toBe("24.8625");
+  expect(portfolioPortionUsd(99.45, 50, true)).toBe("49.72");
+  expect(portfolioPortionUsd(99.45, 75, false)).toBe("74.5875");
+  expect(portfolioPortionUsd(99.45, 100, false)).toBe("99.45");
+  expect(portfolioPortionUsd(undefined, 100, false)).toBeUndefined();
+  expect(portfolioPortionUsd(0, 100, false)).toBeUndefined();
 });

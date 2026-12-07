@@ -13,7 +13,7 @@ import { assertSelectedFunding, buildExactOutputRequest, resolveSources } from "
 
 export function useExactOutQuote(
   props: DepositFlowProps,
-  catalog: FundingCatalog,
+  catalog: FundingCatalog | undefined,
   text: string,
   sources?: readonly string[],
 ) {
@@ -35,6 +35,7 @@ export function useExactOutQuote(
   useEffect(() => () => controller.current?.abort(), []);
   const request = useCallback(
     async (routeOnly = false) => {
+      if (!catalog) return;
       reset();
       const pending = new AbortController();
       controller.current = pending;
@@ -65,17 +66,22 @@ export function useExactOutQuote(
             // Keep the caller's permitted sources and ask the API for an executable route.
             if (
               !(
+                !catalog.walletOnly &&
                 catalog.balancesStale &&
                 issue instanceof DirectError &&
                 issue.reason === "token" &&
                 otherFundingAllowed
               )
             ) {
-              setOfferRoute(!destination.call);
+              setOfferRoute(!catalog.walletOnly && !destination.call);
               throw issue;
             }
           }
         }
+        if (catalog.walletOnly)
+          throw new Error(
+            "Routed funding is unavailable. Use an amount covered by your destination wallet balance or refresh funding data.",
+          );
         const body = buildExactOutputRequest(
           account,
           destination.recipient,
