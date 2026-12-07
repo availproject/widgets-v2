@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createIntentClient } from "./api/client";
 import { widgetError } from "./api/errors";
 import { notifyHost } from "./compat/host-events";
-import type { ResolvedWidgetConfig } from "./config.js";
+import type { DepositDestinationToken, ResolvedWidgetConfig } from "./config.js";
 import type { WidgetAction } from "./diagnostics/actions";
 import { createWidgetLogger } from "./diagnostics/logger";
 import { createTransport } from "./diagnostics/transport";
@@ -25,14 +25,16 @@ import { Home } from "./ui/Home";
 import { ScreenHeader } from "./ui/Screen";
 import { WidgetErrorBoundary } from "./ui/WidgetErrorBoundary";
 
-const WalletFundingGate = lazy(() => import("./flows/WalletFundingGate"));
+const DestinationPicker = lazy(() => import("./ui/ConfiguredTokenPicker"));
 type DepositProps = Pick<
   NexusWidgetProps,
   "connectedAddress" | "onSelectMethod" | "onStart" | "onComplete" | "onError"
 > & {
   config: ResolvedWidgetConfig;
   documented: boolean;
-  changeToken?: () => void;
+  closeWidget?: () => void;
+  destinationTokens: readonly DepositDestinationToken[];
+  selectDestination: (address: string) => void;
 };
 
 export function WidgetDeposit({
@@ -43,12 +45,16 @@ export function WidgetDeposit({
   onComplete,
   onError,
   documented,
-  changeToken,
+  closeWidget,
+  destinationTokens,
+  selectDestination,
 }: DepositProps) {
   const [navigation] = useState(() =>
     createDepositNavigation(documented && !config.onramp?.enabled ? "wallet" : "home"),
   );
   const { page, method, opening, message } = useStore(navigation.state);
+  const [destinationPickerFor, setDestinationPickerFor] = useState<string>();
+  const destinationOpener = useRef<HTMLElement | null>(null);
   const wallet = useWallet();
   const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
   const requireIdentity = documented || wallet.providerConfigured;
@@ -161,6 +167,23 @@ export function WidgetDeposit({
     onAction("history.opened");
     navigation.navigate("history");
   };
+  const choosingDestination = destinationPickerFor === identity;
+  const changeToken =
+    destinationTokens.length > 1
+      ? () => {
+          let active = document.activeElement;
+          while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+          destinationOpener.current = active instanceof HTMLElement ? active : null;
+          setDestinationPickerFor(identity);
+        }
+      : undefined;
+  const closeDestination = () => {
+    setDestinationPickerFor(undefined);
+    requestAnimationFrame(() => {
+      if (destinationOpener.current?.isConnected)
+        destinationOpener.current.focus({ preventScroll: true });
+    });
+  };
   const homeProps = {
     title:
       config.title ??
@@ -184,23 +207,17 @@ export function WidgetDeposit({
           provider: wallet.provider,
           account,
           onBack: home,
+          onClose: () => {
+            home();
+            closeWidget?.();
+          },
+          onChangeDestination: changeToken,
           onAction: onFlowAction,
           onHistory: openHistory,
           onError: reportError,
           onComplete: complete,
         }
       : undefined;
-  const routedScreen = (
-    initialFunding?: import("./flows/types").DepositFlowProps["initialFunding"],
-  ) =>
-    Flow !== undefined && flowProps ? (
-      <Flow {...flowProps} initialFunding={initialFunding} />
-    ) : (
-      <section className="nx-panel">
-        <ScreenHeader title="Deposit" onBack={home} />
-        <p role="status">Routed funding is unavailable in this build.</p>
-      </section>
-    );
   const screen = (
     <WidgetErrorBoundary
       key={identity}
@@ -215,11 +232,7 @@ export function WidgetDeposit({
         ) : (
           <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
         )
-      ) : !api.client ||
-        !wallet.provider ||
-        !account ||
-        !flowProps ||
-        (!Flow && page !== "wallet") ? (
+      ) : !api.client || !wallet.provider || !account || !flowProps || !Flow ? (
         <section className="nx-panel">
           <ScreenHeader title={page === "history" ? "Deposit history" : "Deposit"} onBack={home} />
           <p className="nx-muted" role="status">
@@ -236,15 +249,35 @@ export function WidgetDeposit({
             client={api.client}
             onBack={home}
           >
-            {page === "wallet" ? (
-              <WalletFundingGate {...flowProps}>{routedScreen}</WalletFundingGate>
-            ) : (
-              routedScreen()
-            )}
+            <Flow {...flowProps} />
           </IntentRecoveryGate>
         </Suspense>
       )}
     </WidgetErrorBoundary>
   );
-  return <DepositScreenMotion key={contextKey}>{screen}</DepositScreenMotion>;
+  return (
+    <DepositScreenMotion key={contextKey}>
+      {destinationTokens.length > 1 ? (
+        <>
+          <div hidden={choosingDestination}>{screen}</div>
+          {choosingDestination && (
+            <div className="nx-destination-picker">
+              <Suspense fallback={<p role="status">Opening deposit tokens…</p>}>
+                <DestinationPicker
+                  tokens={destinationTokens}
+                  onBack={closeDestination}
+                  onSelect={(address) => {
+                    selectDestination(address);
+                    closeDestination();
+                  }}
+                />
+              </Suspense>
+            </div>
+          )}
+        </>
+      ) : (
+        screen
+      )}
+    </DepositScreenMotion>
+  );
 }

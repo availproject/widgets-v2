@@ -6,7 +6,8 @@ import type { Address } from "../evm";
 import type { WalletProvider } from "../execution/wallet";
 
 export interface DepositFlowProps {
-  initialFunding?: { id: string; amount: string; select: "add" | "change" };
+  onClose?: () => void;
+  onChangeDestination?: () => void;
   config: ResolvedWidgetConfig;
   client: IntentClient;
   account: Address;

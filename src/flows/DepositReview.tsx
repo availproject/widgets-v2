@@ -10,7 +10,6 @@ import { receiptUrl } from "../execution/receipt-url";
 import { createRecoveryStore, RevertedTransaction } from "../execution/recovery";
 import { runQuote, trackIntent } from "../execution/runner";
 import type { ExecutionStep } from "../execution/wallet";
-import type { AssetUnit } from "../execution/wallet-asset";
 import { Progress, type ProgressStep } from "../ui/Progress";
 import { Result } from "../ui/Result";
 import { ScreenHeader } from "../ui/Screen";
@@ -22,7 +21,6 @@ import type { FundingCatalog } from "./useFundingCatalog";
 interface ReviewProps extends DepositFlowProps {
   quote?: Quote;
   direct?: DirectOptions;
-  directUnit?: AssetUnit;
   catalog?: FundingCatalog;
   onRefresh(): void;
   onDone?(): void;
@@ -37,7 +35,6 @@ export function DepositReview({
   config,
   quote,
   direct,
-  directUnit,
   client,
   account,
   provider,
@@ -206,13 +203,7 @@ export function DepositReview({
     }
   }
   const amountSummary = (label: string) => (
-    <ReviewAmount
-      quote={quote}
-      direct={direct}
-      directUnit={directUnit}
-      catalog={catalog}
-      label={label}
-    />
+    <ReviewAmount quote={quote} direct={direct} catalog={catalog} label={label} />
   );
   if (working)
     return (
@@ -245,7 +236,7 @@ export function DepositReview({
     <section className="nx-panel">
       <ScreenHeader title="Review deposit" onBack={onBack} />
       {amountSummary("You deposit")}
-      <ReviewDetails directUnit={directUnit} quote={quote} direct={direct} catalog={catalog} />
+      <ReviewDetails quote={quote} direct={direct} catalog={catalog} />
       {direct?.call && (
         <p className="nx-muted">
           Your wallet may ask you to approve the token before calling the deposit contract.

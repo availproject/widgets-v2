@@ -4,13 +4,16 @@ import { assetId, sourceWarning } from "./funding";
 import { formatUsd } from "./portfolio-usd";
 import type { FundingCatalog } from "./useFundingCatalog";
 
-const fiatTokens =
-  /^(?:USD[CT]|DAI|EURC|USDC\.E|USDT\.E|USDBC|PYUSD|USDS|USDE|USDM|FRAX|BUSD|TUSD|USDT0)$/i;
-
-function balanceLabel(raw: string, decimals: number, symbol: string): string {
+/** Match the wallet picker’s display precision without ever rounding a holding up. */
+export function formatTokenBalance(raw: string, decimals: number, symbol: string): string {
+  const ticker = symbol
+    .toUpperCase()
+    .replaceAll("₮", "T")
+    .replace(/[^A-Z0-9]/g, "");
+  const fiat = /^(USD|EUR)|(USD|EUR)$|^(DAI|XDAI|FRAX)$/.test(ticker);
   const [whole, fraction = ""] = formatUnits(BigInt(raw), decimals).split(".");
-  const shown = fraction.slice(0, fiatTokens.test(symbol) ? 2 : 8).replace(/0+$/, "");
-  return `${whole}${shown ? `.${shown}` : ""} ${symbol}`;
+  const shown = fraction.slice(0, fiat ? 2 : 8).replace(/0+$/, "");
+  return shown ? `${whole}.${shown}` : whole;
 }
 
 export function fundingOptions(
@@ -39,11 +42,11 @@ export function fundingOptions(
           chainId: asset.chainId,
           chainName: chain?.name ?? asset.chainId,
           chainLogo: chain?.logo,
-          balanceLabel: balanceLabel(
+          balanceLabel: `${formatTokenBalance(
             mode === "exact-in" ? asset.actualBalance : asset.usableBalance,
             asset.decimals,
             asset.symbol,
-          ),
+          )} ${asset.symbol}`,
           fiatLabel: usd === null ? undefined : usd > 0 && usd < 0.01 ? "<$0.01" : formatUsd(usd),
           disabledReason:
             id === destination || ids.has(id)

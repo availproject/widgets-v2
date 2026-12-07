@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { AssetLogo } from "./AssetLogo";
 import { type ChainOption, ChainSelector } from "./ChainSelector";
 import { HistoryButton, Icon, ScreenHeader } from "./Screen";
@@ -23,6 +23,7 @@ export interface SelectorControls {
   onSelect: (id: string) => void;
   onBack?: () => void;
   onHistory?: () => void;
+  onClose?: () => void;
   onDone?: () => void;
   onRetry?: () => void;
   onMore?: () => void;
@@ -37,7 +38,7 @@ export interface TokenSelectorProps extends SelectorControls {
   multiple?: boolean;
   sheet?: boolean;
   title?: string;
-  description?: string;
+  description?: ReactNode;
   emptyLabel?: string;
 }
 
@@ -80,6 +81,7 @@ export function AssetSelector({
   sheet,
   onBack,
   onHistory,
+  onClose,
   onDone,
   loading,
   error,
@@ -112,10 +114,10 @@ export function AssetSelector({
         .includes(query),
   );
   const selectedIds = new Set(selected);
-  const renderRow = (token: TokenOption) => {
+  const renderRow = (token: TokenOption, index: number) => {
     const checked = selectedIds.has(token.id);
     return (
-      <li key={token.id}>
+      <li key={token.id} style={{ animationDelay: `${Math.min(index, 6) * 24}ms` }}>
         {multiple ? (
           <label className="nx-selector-row">
             <TokenContent token={token} />
@@ -131,7 +133,7 @@ export function AssetSelector({
             type="button"
             className="nx-selector-row"
             disabled={Boolean(token.disabledReason)}
-            aria-pressed={checked}
+            aria-pressed={selected.length ? checked : undefined}
             onClick={() => onSelect(token.id)}
           >
             <TokenContent token={token} />
@@ -158,6 +160,7 @@ export function AssetSelector({
             aria-label="Search token or chain"
             placeholder="Search token or chain"
             value={search}
+            disabled={loading}
             autoComplete="off"
             onChange={(event) => {
               setSearch(event.target.value);
@@ -165,8 +168,9 @@ export function AssetSelector({
             }}
           />
         </label>
-        {chains.size > 0 && (
+        {(chains.size > 0 || loading) && (
           <ChainSelector
+            disabled={loading}
             chains={[...chains.values()]}
             value={activeChain}
             onChange={(id) => {
@@ -178,14 +182,7 @@ export function AssetSelector({
         )}
         {sheet && onBack && (
           <button type="button" className="nx-selector-close" aria-label="Close" onClick={onBack}>
-            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none">
-              <path
-                d="M3.5 3.5l8 8m0-8-8 8"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon name="close" size={16} />
           </button>
         )}
       </div>
@@ -201,9 +198,16 @@ export function AssetSelector({
           </div>
         )}
         {loading && (
-          <p className="nx-selector-empty" role="status">
-            Loading tokens…
-          </p>
+          <div role="status">
+            <span className="nx-sr">Loading tokens…</span>
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div key={row} aria-hidden="true" className="nx-selector-skeleton">
+                <i />
+                <i />
+                <i />
+              </div>
+            ))}
+          </div>
         )}
         {!loading && !error && !filtered.length && (
           <p className="nx-selector-empty" role="status">
@@ -249,7 +253,15 @@ export function AssetSelector({
             title={title}
             description={description}
             onBack={onBack}
-            action={<HistoryButton onClick={onHistory} />}
+            action={
+              onClose ? (
+                <button className="nx-icon" type="button" aria-label="Close" onClick={onClose}>
+                  <Icon name="close" size={16} />
+                </button>
+              ) : (
+                <HistoryButton onClick={onHistory} />
+              )
+            }
           />
           {content}
         </section>

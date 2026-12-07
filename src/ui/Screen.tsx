@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 const paths = {
+  close: "m6 6 12 12M18 6 6 18",
   back: "m14 6-6 6 6 6",
   right: "m9 6 6 6-6 6",
   wallet:
@@ -39,7 +40,7 @@ export function ScreenHeader({
   action,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   onBack?: () => void;
   action?: ReactNode;
 }) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Balance, Chain, Token } from "../src/api/client";
 import { assetId } from "../src/flows/funding";
-import { fundingOptions } from "../src/flows/funding-options";
+import { formatTokenBalance, fundingOptions } from "../src/flows/funding-options";
 import type { FundingCatalog } from "../src/flows/useFundingCatalog";
 
 const address = "0x1111111111111111111111111111111111111111";
@@ -34,6 +34,12 @@ const catalog = {
 } satisfies FundingCatalog;
 
 describe("funding token options", () => {
+  it("shows the wallet picker’s stablecoin and native-token precision without rounding up", () => {
+    expect(formatTokenBalance("36909999", 6, "USDC")).toBe("36.9");
+    expect(formatTokenBalance("29239999", 6, "USD₮0")).toBe("29.23");
+    expect(formatTokenBalance("597917039999999999", 18, "LINK")).toBe("0.59791703");
+  });
+
   it("sorts by reported fiat balance and can replace one source without offering duplicates", () => {
     const rows = fundingOptions(catalog, [ids[0], ids[1]], "exact-in", ids[1]);
     expect(rows.map((row) => row.id)).toEqual([ids[1], ids[2], ids[3]]);

@@ -1,9 +1,30 @@
 .nx-selector-screen {
-  padding: 0;
+  padding: 8px;
 }
 .nx-selector-screen .nx-header {
-  margin: 0 8px;
-  padding: 14px;
+  margin: 0;
+  padding: 12px;
+  gap: 12px;
+}
+.nx-selector-screen .nx-header .nx-icon {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.nx-selector-screen .nx-header .nx-icon::before {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+.nx-selector-screen .nx-heading p {
+  display: flex;
+  gap: 8px;
+  line-height: 18px;
+}
+.nx-selector-screen .nx-heading b {
+  font-weight: 500;
+  color: var(--ink);
 }
 .nx-asset-picker {
   container-type: inline-size;
@@ -129,8 +150,6 @@
 }
 .nx-chain-menu label:hover,
 .nx-chain-menu label:focus-within,
-.nx-selector-row:enabled:hover,
-.nx-selector-row:has(input:enabled):hover,
 .nx-selector-row[aria-pressed="true"] {
   background: var(--fill);
 }
@@ -183,7 +202,9 @@
   background: transparent;
   text-align: start;
   cursor: pointer;
-  transition: background-color 120ms;
+  transition:
+    background-color 150ms,
+    transform 100ms;
 }
 .nx-selector-row:disabled,
 .nx-selector-row:has(input:disabled) {
@@ -193,7 +214,30 @@
 .nx-selector-row:focus-visible {
   outline-offset: -2px;
 }
+.nx-selector-list > li {
+  animation: nx-token-arrive 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+@keyframes nx-token-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (hover: hover) {
+  .nx-selector-row:enabled:hover,
+  .nx-selector-row:has(input:enabled):hover {
+    background: var(--hover);
+  }
+  .nx-selector-row:enabled:hover > svg {
+    transform: translateX(2px);
+  }
+}
+.nx-selector-row:enabled:active {
+  transform: scale(0.98);
+  background: var(--fill);
+}
 .nx-selector-row > svg {
+  transition: transform 150ms;
   color: light-dark(#a3a3a2, #888887);
 }
 .nx-selector-row input {
@@ -271,6 +315,44 @@
 .nx-selector-empty {
   padding: 28px 12px;
   text-align: center;
+}
+.nx-selector-skeleton {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  align-items: center;
+}
+.nx-selector-skeleton i {
+  width: 70px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(100deg, var(--fill) 30%, var(--band) 50%, var(--fill) 70%);
+  background-size: 220% 100%;
+  animation: nx-token-loading 1.4s linear infinite;
+}
+.nx-selector-skeleton i:first-child {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.nx-selector-skeleton i:last-child {
+  width: 90px;
+  margin-left: auto;
+}
+@keyframes nx-token-loading {
+  to {
+    background-position: -180% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-selector-list > li,
+  .nx-selector-skeleton i {
+    animation: none;
+  }
+  .nx-selector-row,
+  .nx-selector-row > svg {
+    transition: none;
+  }
 }
 .nx-selector-actions {
   padding: 4px 12px 12px;

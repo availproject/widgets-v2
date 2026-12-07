@@ -21,10 +21,12 @@ function Logos({ chains }: { chains: readonly ChainOption[] }) {
 export function ChainSelector({
   chains,
   value,
+  disabled,
   onChange,
 }: {
   chains: readonly ChainOption[];
   value?: string;
+  disabled?: boolean;
   onChange: (id?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -56,6 +58,7 @@ export function ChainSelector({
     >
       <button
         ref={trigger}
+        disabled={disabled}
         type="button"
         className="nx-chain-trigger"
         aria-expanded={open}

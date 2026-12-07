@@ -1,12 +1,9 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { encodeAbiParameters, parseAbiParameters } from "viem";
 import { describe, expect, it, vi } from "vitest";
-import { createIntentClient } from "../src/api/client";
 import type { LocalDeposit } from "../src/execution/local-history";
 import { checkPendingReceipts } from "../src/execution/pending-receipts";
 import { readWalletAsset } from "../src/execution/wallet-asset";
-import WalletFundingGate from "../src/flows/WalletFundingGate";
+import { walletFundingCatalog } from "../src/flows/wallet-catalog";
 
 const account = "0x0000000000000000000000000000000000000001";
 const token = "0x0000000000000000000000000000000000000002";
@@ -93,24 +90,34 @@ it.each([
   ).toHaveLength(1);
 });
 
-it("keeps the routed screen unmounted while discovering wallet-only funding", () => {
-  const fail = () => {
-    throw new Error("Backend or wallet access during initial render");
-  };
-  const client = createIntentClient({ clientId: "test", fetch: fail });
-  const html = renderToStaticMarkup(
-    createElement(
-      WalletFundingGate,
-      {
-        client,
-        account,
-        provider: { request: fail },
-        onBack: fail,
-        onAction: fail,
-        config: { destination: { chainId: 1, token, recipient: account } },
-      },
-      createElement(fail),
-    ),
-  );
-  expect(html).toContain("Checking the destination balance in your wallet");
+describe("deposit catalog during a middleware outage", () => {
+  const destination = { chainId: 8453, token, recipient: account } as const;
+  const funds = { decimals: 6, symbol: "USDC", balance: 6322780n, gasBalance: 8n };
+
+  it("keeps the wallet's destination holding available to both entry modes", () => {
+    const catalog = walletFundingCatalog(destination, funds);
+    expect(catalog.walletOnly).toBe(true);
+    expect(catalog.balances).toHaveLength(1);
+    expect(catalog.balances[0]).toMatchObject({
+      chainId: "EVM_8453",
+      address: token,
+      symbol: "USDC",
+      actualBalance: "6322780",
+      valueUsd: null,
+      providers: [],
+    });
+    expect(catalog.token.asDestination).toEqual([]);
+  });
+
+  it("keeps known network and asset metadata and rejects inconsistent precision", () => {
+    const direct = walletFundingCatalog(destination, funds);
+    const metadata = {
+      token: { ...direct.token, logo: "https://example.org/usdc.png" },
+      chains: [],
+    };
+    expect(walletFundingCatalog(destination, funds, metadata).token.logo).toBe(metadata.token.logo);
+    expect(() => walletFundingCatalog(destination, { ...funds, decimals: 18 }, metadata)).toThrow(
+      /decimals/,
+    );
+  });
 });

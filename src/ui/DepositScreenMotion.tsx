@@ -81,7 +81,8 @@ export function DepositScreenMotion({ children }: { children: ReactNode }) {
     function sync() {
       if (!stage || !live) return;
       // Most updates change only amount text or progress. Do not clone or re-measure those screens.
-      if (panel && live.contains(panel) && !panel.closest('[style*="display: none"]')) return;
+      if (panel && live.contains(panel) && !panel.closest('[hidden], [style*="display: none"]'))
+        return;
       const next = currentPanel(live);
       if (!next || next === panel) return;
       fromHeight = resize?.playState === "running" ? stage.getBoundingClientRect().height : height;

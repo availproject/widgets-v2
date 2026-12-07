@@ -26,9 +26,7 @@ export interface NexusWidgetProps {
   onSelectMethod?: (method: "wallet" | "cash") => void;
 }
 
-const TokenSelector = lazy(() =>
-  import("./ui/TokenSelector").then(({ TokenSelector }) => ({ default: TokenSelector })),
-);
+const DestinationPicker = lazy(() => import("./ui/ConfiguredTokenPicker"));
 const defaults: WidgetConfig = {};
 function ConfigError({
   message,
@@ -63,15 +61,25 @@ export function NexusWidget({
   ...host
 }: NexusWidgetProps) {
   const [selected, setSelected] = useState<string>();
+  const [pickDestination, setPickDestination] = useState(false);
+  const selectDestination = (address: string) => {
+    setSelected(address);
+    setPickDestination(false);
+  };
   const result = useMemo(() => {
+    let canChoose = false;
     try {
       const documented = isLegacyDepositConfig(config);
       const tokens: readonly DepositDestinationToken[] = documented
         ? config.destination.tokens
         : [];
+      canChoose = Array.isArray(tokens) && tokens.length > 1;
       const choice =
         selected && tokens.find((token) => token.address.toLowerCase() === selected.toLowerCase());
-      const choosing = tokens.length > 1 && !choice;
+      const choosing =
+        documented &&
+        tokens.length > 1 &&
+        (pickDestination || (config.route === "exactInput" && !choice));
       // Limits use the chosen token's precision. They don't apply to the token picker itself.
       const resolved = normalizeDepositConfig(
         choosing ? { ...config, validation: undefined, prefill: undefined } : config,
@@ -84,9 +92,9 @@ export function NexusWidget({
         choosing,
       };
     } catch (issue) {
-      return { error: widgetError(issue) };
+      return { error: widgetError(issue), canChoose };
     }
-  }, [config, selected, onConnectClick, onConnectWallet]);
+  }, [config, selected, pickDestination, onConnectClick, onConnectWallet]);
 
   const content = (
     <WidgetPresentation
@@ -98,40 +106,39 @@ export function NexusWidget({
       onClose={onClose}
       launcherLabel={result.config?.title}
     >
-      {!result.config ? (
-        <>
-          <ConfigError
-            message={result.error ?? "Check the deposit configuration."}
-            onError={host.onError}
+      {(closeWidget) =>
+        !result.config ? (
+          <>
+            <ConfigError
+              message={result.error ?? "Check the deposit configuration."}
+              onError={host.onError}
+            />
+            {result.canChoose && (
+              <button
+                type="button"
+                className="nx-secondary"
+                onClick={() => setPickDestination(true)}
+              >
+                Choose another deposit token
+              </button>
+            )}
+          </>
+        ) : result.choosing ? (
+          <Suspense fallback={<p role="status">Opening deposit tokens…</p>}>
+            <DestinationPicker tokens={result.tokens} onSelect={selectDestination} />
+          </Suspense>
+        ) : (
+          <WidgetDeposit
+            key={result.documented ? "documented" : "current"}
+            {...host}
+            config={result.config}
+            documented={result.documented}
+            closeWidget={closeWidget}
+            destinationTokens={result.tokens}
+            selectDestination={selectDestination}
           />
-          {selected && (
-            <button type="button" className="nx-secondary" onClick={() => setSelected(undefined)}>
-              Choose another deposit token
-            </button>
-          )}
-        </>
-      ) : result.choosing ? (
-        <Suspense fallback={<p role="status">Opening deposit tokens…</p>}>
-          <TokenSelector
-            title="Choose deposit token"
-            tokens={result.tokens.map((token) => ({
-              id: token.address,
-              symbol: token.symbol,
-              address: token.address,
-              logoUrl: token.logo,
-            }))}
-            onSelect={setSelected}
-          />
-        </Suspense>
-      ) : (
-        <WidgetDeposit
-          key={result.documented ? "documented" : "current"}
-          {...host}
-          config={result.config}
-          documented={result.documented}
-          changeToken={result.tokens.length > 1 ? () => setSelected(undefined) : undefined}
-        />
-      )}
+        )
+      }
     </WidgetPresentation>
   );
   return className ? <div className={className}>{content}</div> : content;
