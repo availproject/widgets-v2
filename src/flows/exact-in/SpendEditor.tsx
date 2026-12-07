@@ -8,6 +8,8 @@ import { HistoryButton, Icon, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId } from "../funding";
 import { formatUsd } from "../portfolio-usd";
+import { depositAmount } from "../quote";
+import { quotedDepositUsd } from "../quoted-deposit";
 import { dollarEstimate } from "../spend-value";
 import type { DepositFlowProps } from "../types";
 import type { FundingCatalog } from "../useFundingCatalog";
@@ -144,7 +146,7 @@ export function SpendEditor({
   const preview = editedQuote?.quote;
   const pending = busy || Boolean(editedQuote && !preview && !editedQuote.error);
   const output = preview
-    ? formatUnits(BigInt(preview.output.amount), catalog.token.decimals)
+    ? formatUnits(BigInt(depositAmount(preview)), catalog.token.decimals)
     : ready && isDirect
       ? amounts[target]
       : undefined;
@@ -154,9 +156,9 @@ export function SpendEditor({
     0,
   );
   const total = preview
-    ? preview.input.reduce((sum, source) => sum + Number(source.amountUsd), 0)
+    ? preview.input.reduce((sum, source) => sum + Number(source.totalRequiredUsd), 0)
     : spend;
-  const fiat = preview ? Number(preview.output.amountUsd) : ready && isDirect ? spend : undefined;
+  const fiat = preview ? quotedDepositUsd(preview) : ready && isDirect ? spend : undefined;
   const visible = rows.map((row) => ({ ...row, exiting: false }));
   for (const entry of leaving) {
     const asset = catalog.balances.find((a) => assetId(a.chainId, a.address) === entry.id);
@@ -312,7 +314,7 @@ export function SpendEditor({
         <button
           type="button"
           className="nx-primary"
-          disabled={!ready || pending}
+          disabled={!ready || pending || preview?.isExecutable === false}
           onClick={() => void load()}
         >
           {pending && <span className="nx-input-spinner" aria-hidden="true" />}
@@ -320,9 +322,11 @@ export function SpendEditor({
             ? isDirect
               ? "Checking deposit…"
               : "Getting quote…"
-            : ready
-              ? "Deposit"
-              : "Enter amount"}
+            : error || editedQuote?.error
+              ? "Retry quote"
+              : ready
+                ? "Deposit"
+                : "Enter amount"}
         </button>
         {offerRoute && (
           <button type="button" className="nx-secondary" onClick={() => void load(true)}>

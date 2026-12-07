@@ -1,2 +1,2 @@
-import { lazy } from "react";
-export const exactInFlow = lazy(() => import("./ExactIn"));
+import { lazyDepositFlow } from "../types";
+export const exactInFlow = lazyDepositFlow(() => import("./ExactIn"));

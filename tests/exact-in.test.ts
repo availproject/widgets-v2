@@ -1,9 +1,12 @@
 import { expect, it } from "vitest";
 import type { Balance, Chain } from "../src/api/client";
 import { inputSources } from "../src/flows/exact-in/amounts";
+import { quoteExactIn } from "../src/flows/exact-in/quote";
 import { fundingWarning } from "../src/flows/exact-in/warning";
 import { assetId, sourceWarning } from "../src/flows/funding";
 import { dollarEstimate, tokenFromDollars } from "../src/flows/spend-value";
+import type { DepositFlowProps } from "../src/flows/types";
+import type { FundingCatalog } from "../src/flows/useFundingCatalog";
 
 const token = "0x1111111111111111111111111111111111111111";
 const dest = { chainId: 1, token, recipient: token } as const;
@@ -40,4 +43,44 @@ it("converts typed USD using the priced usable holding and rounds down to token 
   expect(tokenFromDollars("0.999999", asset)).toBe("0.333333");
   expect(dollarEstimate("0.5", asset)).toBe(1.5);
   expect(tokenFromDollars("1", { ...asset, valueUsd: null })).toBe("");
+});
+
+it("matches the entered gross spend to the route amount plus the source deposit fee", async () => {
+  const account = dest.recipient;
+  const quoted = {
+    tradeType: "exactInput",
+    minAmountOut: "3851349",
+    input: [
+      {
+        chainId: "EVM_1",
+        tokenAddress: token,
+        amount: "4000418",
+        depositFee: "449",
+        totalRequired: "4000867",
+      },
+    ],
+    output: { chainId: "EVM_1", tokenAddress: token },
+    rff: {
+      recipient_address: `0x${account.slice(2).padStart(64, "0")}`,
+      destination_chain_id: "0x01",
+      parties: [{ universe: "EVM", address: `0x${account.slice(2).padStart(64, "0")}` }],
+    },
+  };
+  const props = {
+    account,
+    config: { destination: dest },
+    client: { quote: async () => quoted },
+  } as unknown as DepositFlowProps;
+  const catalog = {
+    token: { chainId: "EVM_1", address: token, decimals: 6 },
+    balances: [{ ...balance, actualBalance: "5000000" }],
+  } as FundingCatalog;
+  const request = () =>
+    quoteExactIn(props, catalog, { [key]: "4.000867" }, new AbortController().signal);
+  await expect(request()).resolves.toBe(quoted);
+  quoted.input[0].totalRequired = "4000868";
+  await expect(request()).rejects.toThrow(/source amount/);
+  quoted.input[0].totalRequired = "4000867";
+  quoted.input[0].depositFee = "100";
+  await expect(request()).rejects.toThrow(/source amount/);
 });
