@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createIntentClient } from "../src/api/client";
+import { type Chain, createIntentClient, type Token } from "../src/api/client";
 import { loadFundingMetadata, peekFundingMetadata } from "../src/flows/funding-metadata";
 
 const baseUrl = "https://catalog.example/middleware";
@@ -7,15 +7,37 @@ const chain = "EVM_8453";
 const address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const signal = () => new AbortController().signal;
 
+const catalogChain = {
+  chainId: chain,
+  name: "Base",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  asSource: ["relay"],
+  asDestination: [],
+} satisfies Chain;
+const token = {
+  chainId: chain,
+  address: address.toLowerCase(),
+  name: "USD Coin",
+  symbol: "USDC",
+  decimals: 6,
+  isNative: false,
+  verified: true,
+  asSource: [],
+  asDestination: [{ id: "relay" }],
+} satisfies Token;
+
 function fixture(clientId: string, gate?: Promise<void>) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     await gate;
     const url = new URL(String(input));
-    if (url.pathname.endsWith("/chains"))
-      return Response.json([{ chainId: url.searchParams.get("destinationChain") }]);
+    if (url.pathname.endsWith("/chains")) return Response.json([catalogChain]);
     return Response.json({
       tokens: [
-        { chainId: url.searchParams.get("chainId"), address: url.searchParams.get("contract") },
+        {
+          ...token,
+          chainId: url.searchParams.get("chainId"),
+          address: url.searchParams.get("contract"),
+        },
       ],
     });
   });
@@ -43,6 +65,34 @@ it("shares a pending destination lookup between a warm client and an editor, and
   expect(data.token.address).toBe(address.toLowerCase());
   expect(peekFundingMetadata(editor, chain, address)).toBe(data);
   expect(await loadFundingMetadata(editor, chain, address, signal())).toBe(data);
+});
+
+it.each([
+  ["chain collection", { tokens: [token] }, {}],
+  ["null chain", { tokens: [token] }, [null]],
+  ["chain label", { tokens: [token] }, [{ ...catalogChain, name: {} }]],
+  ["chain currency", { tokens: [token] }, [{ ...catalogChain, nativeCurrency: null }]],
+  ["chain routes", { tokens: [token] }, [{ ...catalogChain, asSource: [null] }]],
+  ["token page", null, []],
+  ["token collection", { tokens: {} }, []],
+  ["null token", { tokens: [null] }, []],
+  ["token label", { tokens: [{ ...token, symbol: [] }] }, []],
+  ["token precision", { tokens: [{ ...token, decimals: 256 }] }, []],
+  ["non-integer precision", { tokens: [{ ...token, decimals: 1.5 }] }, []],
+  ["token logo", { tokens: [{ ...token, logo: 42 }] }, []],
+  ["token routes", { tokens: [{ ...token, asDestination: [{ id: {} }] }] }, []],
+])("rejects an invalid %s response and retries immediately", async (name, page, chains) => {
+  const { client, fetch } = fixture(`invalid-${name}`);
+  fetch.mockResolvedValueOnce(Response.json(page)).mockResolvedValueOnce(Response.json(chains));
+  await expect(loadFundingMetadata(client, chain, address, signal())).rejects.toThrow(
+    /invalid deposit assets/,
+  );
+  expect(peekFundingMetadata(client, chain, address)).toBeUndefined();
+  await expect(loadFundingMetadata(client, chain, address, signal())).resolves.toEqual({
+    token,
+    chains: [catalogChain],
+  });
+  expect(fetch).toHaveBeenCalledTimes(4);
 });
 
 it("separates the endpoint, client, chain and token, and checks capabilities again after five minutes", async () => {
