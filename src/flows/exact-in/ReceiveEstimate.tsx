@@ -6,12 +6,11 @@ import { displayDepositAmount } from "../quoted-deposit";
 import { DetailsTip } from "./QuoteDetails";
 
 function displayAmount(value: string) {
-  const [whole] = value.split(".");
+  const [whole, fraction = ""] = value.split(".");
   if (whole.length >= 7) {
     const places = whole.length >= 10 ? 9 : 6;
-    const mark = places === 9 ? "B" : "M";
-    const tenth = whole.slice(-places)[0];
-    return whole.slice(0, -places) + (tenth === "0" ? "" : `.${tenth}`) + mark;
+    const scaled = `${whole.slice(0, -places)}.${whole.slice(-places)}${fraction}`;
+    return displayDepositAmount(scaled) + (places === 9 ? "B" : "M");
   }
   return displayDepositAmount(value);
 }
