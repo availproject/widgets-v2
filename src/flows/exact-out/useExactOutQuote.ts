@@ -100,6 +100,8 @@ export function useExactOutQuote(
         );
         signal.throwIfAborted();
         assertSelectedFunding(selected, next.input);
+        if (!(Number(next.expiry) * 1000 > Date.now()))
+          throw new Error("The quote expired. Request a new quote.");
         setQuote(next);
         onAction("quote.ready");
       } catch (issue) {

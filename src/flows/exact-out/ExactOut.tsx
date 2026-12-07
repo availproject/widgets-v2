@@ -89,20 +89,17 @@ function AmountForm({
   useEffect(() => {
     if (!quote || review || picker) return;
     const expiry = Number(quote.expiry) * 1000;
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) {
-      reset();
-      return;
-    }
     const timer = setTimeout(
       () => {
         onAction("quote.expired");
         void request(true);
       },
-      Math.min(expiry - Date.now(), 2_147_483_647),
+      Math.max(0, Math.min(expiry - Date.now(), 2_147_483_647)),
     );
     return () => clearTimeout(timer);
-  }, [quote, review, picker, reset, request, onAction]);
+  }, [quote, review, picker, request, onAction]);
   const invalidate = () => {
+    setReview(false);
     setRequote(true);
     reset();
   };
@@ -161,8 +158,8 @@ function AmountForm({
             event.preventDefault();
             if (!catalog) return;
             setRequote(false);
-            if (quote?.isExecutable && Number(quote.expiry) * 1000 > Date.now()) setReview(true);
-            else void request();
+            setReview(true);
+            if (!quote?.isExecutable || Number(quote.expiry) * 1000 <= Date.now()) void request();
           }}
         >
           <ExactOutAmount
