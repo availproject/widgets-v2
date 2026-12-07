@@ -25,7 +25,7 @@ export function useInputReview(
     props,
     catalog,
     amounts,
-    !catalog.walletOnly && !picking && !busy && !quote && !direct,
+    !catalog.walletOnly && !picking && !busy && !error && !quote && !direct,
   );
   const controller = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);

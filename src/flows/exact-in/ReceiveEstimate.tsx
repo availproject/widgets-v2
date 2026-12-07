@@ -2,18 +2,18 @@ import type { Chain, Token } from "../../api/client";
 import { AnimatedAmount } from "../../ui/AnimatedAmount";
 import { AssetLogo } from "../../ui/AssetLogo";
 import { formatUsd } from "../portfolio-usd";
+import { displayDepositAmount } from "../quoted-deposit";
 import { DetailsTip } from "./QuoteDetails";
 
 function displayAmount(value: string) {
-  const [whole, fraction = ""] = value.split(".");
+  const [whole] = value.split(".");
   if (whole.length >= 7) {
     const places = whole.length >= 10 ? 9 : 6;
     const mark = places === 9 ? "B" : "M";
     const tenth = whole.slice(-places)[0];
     return whole.slice(0, -places) + (tenth === "0" ? "" : `.${tenth}`) + mark;
   }
-  const cents = fraction.slice(0, 3).replace(/0+$/, "");
-  return cents ? `${whole}.${cents}` : whole;
+  return displayDepositAmount(value);
 }
 
 export function ReceiveEstimate({

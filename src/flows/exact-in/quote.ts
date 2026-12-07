@@ -31,7 +31,8 @@ export async function quoteExactIn(
   );
   for (const source of quote.input) {
     const id = assetId(source.chainId, source.tokenAddress);
-    if (wanted.get(id) !== BigInt(source.amount))
+    const spend = BigInt(source.totalRequired);
+    if (wanted.get(id) !== spend || BigInt(source.amount) + BigInt(source.depositFee) !== spend)
       throw new Error(
         "The quote changed a selected source amount. Review your selection and try again.",
       );

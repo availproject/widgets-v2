@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Quote } from "../../api/client";
 import { widgetError } from "../../api/errors";
 import { assetId } from "../funding";
@@ -8,9 +8,7 @@ import { type Amounts, inputSources } from "./amounts";
 import { quoteExactIn } from "./quote";
 
 export interface Preview {
-  props: DepositFlowProps;
-  catalog: FundingCatalog;
-  amounts: Amounts;
+  request: (signal: AbortSignal) => Promise<Quote>;
   quote?: Quote;
   error?: string;
 }
@@ -22,39 +20,52 @@ export function useEditedQuote(
 ) {
   const [preview, setPreview] = useState<Preview>();
   const [revision, refresh] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: expiry refreshes the same inputs.
-  useEffect(() => {
-    if (!enabled || !props.config.destination) return;
+  const { account, client, config, onAction } = props;
+  const { chainId, address, decimals } = catalog.token;
+  const sourceKey = useMemo(() => {
+    if (!config.destination) return;
     const ids = Object.keys(amounts);
-    if (ids.length === 1 && ids[0] === assetId(catalog.token.chainId, catalog.token.address))
-      return;
+    if (ids.length === 1 && ids[0] === assetId(chainId, address)) return;
     try {
-      inputSources(amounts, catalog.balances, props.config.destination, catalog.balancesStale);
+      return JSON.stringify(
+        inputSources(amounts, catalog.balances, config.destination, catalog.balancesStale),
+      );
     } catch {
       return;
     }
+  }, [amounts, catalog.balances, catalog.balancesStale, config.destination, chainId, address]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sourceKey contains every validated spend leg. A portfolio refresh with identical quote inputs must keep the current request and its expiry.
+  const request = useMemo(
+    () =>
+      sourceKey
+        ? (signal: AbortSignal) => quoteExactIn(props, catalog, amounts, signal)
+        : undefined,
+    [sourceKey, account, client, config, chainId, address, decimals],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: expiry renews the same quote inputs.
+  useEffect(() => {
+    if (!enabled || !request) return;
     const controller = new AbortController();
-    const key = { props, catalog, amounts };
     let expiry: ReturnType<typeof setTimeout> | undefined;
-    setPreview(key);
+    setPreview({ request });
     const timer = setTimeout(async () => {
       try {
-        props.onAction("quote.requested");
-        const quote = await quoteExactIn(props, catalog, amounts, controller.signal);
+        onAction("quote.requested");
+        const quote = await request(controller.signal);
         if (controller.signal.aborted) return;
         const remaining = Number(quote.expiry) * 1000 - Date.now();
         if (!(remaining > 0)) throw new Error("The quote expired. Request a new quote.");
-        setPreview({ ...key, quote });
-        props.onAction("quote.ready");
+        setPreview({ request, quote });
+        onAction("quote.ready");
         expiry = setTimeout(
           () => {
-            props.onAction("quote.expired");
+            onAction("quote.expired");
             refresh((n) => n + 1);
           },
           Math.min(remaining, 2147483647),
         );
       } catch (issue) {
-        if (!controller.signal.aborted) setPreview({ ...key, error: widgetError(issue) });
+        if (!controller.signal.aborted) setPreview({ request, error: widgetError(issue) });
       }
     }, 400);
     return () => {
@@ -62,11 +73,6 @@ export function useEditedQuote(
       clearTimeout(expiry);
       controller.abort();
     };
-  }, [enabled, props, catalog, amounts, revision]);
-  return enabled &&
-    preview?.props === props &&
-    preview.catalog === catalog &&
-    preview.amounts === amounts
-    ? preview
-    : undefined;
+  }, [enabled, request, onAction, revision]);
+  return enabled && request && preview?.request === request ? preview : undefined;
 }
