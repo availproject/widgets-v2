@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import type { Balance, Chain } from "../src/api/client";
 import { inputSources } from "../src/flows/exact-in/amounts";
-import { dollarEstimate, tokenFromDollars } from "../src/flows/exact-in/spend-value";
 import { fundingWarning } from "../src/flows/exact-in/warning";
 import { assetId, sourceWarning } from "../src/flows/funding";
+import { dollarEstimate, tokenFromDollars } from "../src/flows/spend-value";
 
 const token = "0x1111111111111111111111111111111111111111";
 const dest = { chainId: 1, token, recipient: token } as const;

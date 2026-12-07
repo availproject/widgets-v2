@@ -33,6 +33,10 @@ export async function directExactIn(
   };
   assertDepositDecimals(catalog.token.decimals, props.config.destinationToken?.decimals);
   assertDepositAmount(direct.amount, catalog.token.decimals, props.config.validation);
-  await prepareDirect({ ...direct, signal });
+  const plan = await prepareDirect({ ...direct, signal });
+  if (!plan.gasEstimateComplete)
+    throw new Error(
+      "The wallet could not estimate the deposit contract call. Ask the app to check the configured gas limit.",
+    );
   return direct;
 }

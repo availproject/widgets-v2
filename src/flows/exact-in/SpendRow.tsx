@@ -5,7 +5,7 @@ import { isNativeToken } from "../../evm";
 import { AssetLogo } from "../../ui/AssetLogo";
 import { DepositAmountInput } from "../../ui/DepositAmountInput";
 import { formatUsd } from "../portfolio-usd";
-import { dollarEstimate, tokenFromDollars } from "./spend-value";
+import { dollarEstimate, tokenFromDollars } from "../spend-value";
 
 export function SpendRow({
   asset,
