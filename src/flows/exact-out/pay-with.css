@@ -1,0 +1,167 @@
+.nx-output-quote-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nx-output-quote-status i {
+  width: 128px;
+  max-width: 45%;
+  height: 32px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--fill), var(--hover), var(--fill));
+  animation: nx-output-pulse 1.8s ease-in-out infinite alternate;
+}
+.nx-output-quote-status i:last-child {
+  width: 108px;
+  border-radius: 999px;
+}
+@keyframes nx-output-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+.nx-output-screen .nx-actions .nx-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.nx-output-spinner {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--accent-tint);
+  border-top-color: var(--accent-text);
+  animation: nx-output-turn 0.8s linear infinite;
+}
+@keyframes nx-output-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.nx-output-empty {
+  font: 400 14px / 20px var(--nx-body-font);
+}
+.nx-output-edit:disabled {
+  background: var(--fill);
+  color: var(--muted);
+}
+.nx-output-list-wrap {
+  position: relative;
+  min-width: 0;
+}
+.nx-output-list {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+}
+.nx-output-list[data-scrollable="true"] {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 24px 0;
+}
+.nx-output-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.nx-output-source > .nx-output-logo > .nx-figure {
+  width: 40px;
+  height: 40px;
+}
+.nx-output-source .nx-output-network .nx-figure {
+  width: 16px;
+  height: 16px;
+}
+.nx-output-source-name,
+.nx-output-required {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font: 500 14px / 18px var(--nx-body-font);
+}
+.nx-output-source-name {
+  flex: 1 1 auto;
+}
+.nx-output-source-name strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.nx-output-source-name > small,
+.nx-output-required small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--output-muted);
+  font: 400 12px / 18px var(--nx-body-font);
+}
+.nx-output-source-name strong small {
+  font-size: 10px;
+  color: var(--warn);
+}
+.nx-output-required {
+  flex: 0 1 auto;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nx-output-required strong {
+  font-weight: 500;
+}
+.nx-output-scroll {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--output-muted);
+  background: var(--output-surface);
+  border: 1px solid var(--output-border);
+  border-radius: 50%;
+  box-shadow: var(--output-shadow);
+}
+.nx-output-scroll svg {
+  transform: rotate(90deg);
+}
+.nx-output-notice,
+.nx-output-issue {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--bad);
+  font: 400 14px / 18px var(--nx-body-font);
+}
+.nx-output-notice {
+  color: var(--warn);
+}
+.nx-output-issue svg,
+.nx-output-notice svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.nx-output-screen .nx-actions .nx-primary[data-blocked="true"]:disabled {
+  background: color-mix(in srgb, var(--bad) 10%, var(--card));
+  color: var(--bad);
+  border: 1px solid color-mix(in srgb, var(--bad) 28%, var(--card));
+  border-radius: 4px;
+}
+.nx-output-host .nx-selector-scrim {
+  background: rgb(0 0 0 / 16%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-output-quote-status i,
+  .nx-output-spinner {
+    animation: none;
+  }
+}
