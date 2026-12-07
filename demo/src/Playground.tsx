@@ -44,7 +44,6 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
       title: title.trim() || undefined,
       route,
       appearance: { theme, primaryColor: color, appName: example === "aave" ? "Aave" : undefined },
-      apiBaseUrl: import.meta.env.VITE_NEXUS_API_BASE_URL || undefined,
       destination: account && provider ? destination(example, account) : undefined,
       onConnect,
       onramp: {
@@ -149,6 +148,7 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
             provider={account ? provider : undefined}
             config={{
               network: "mainnet",
+              apiBaseUrl: import.meta.env.VITE_NEXUS_API_BASE_URL || undefined,
               identity: { clientId: import.meta.env.VITE_NEXUS_CLIENT_ID || undefined },
             }}
           >
