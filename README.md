@@ -19,6 +19,10 @@ Configure an npm trusted publisher for `@avail-project/widgets` using the GitHub
 
 Use the same wallet session for your app header and the widget. Pass the host’s EIP-1193 provider to `NexusProvider` and its popup handler in `config.onConnect`. An account connected from the header can fund a deposit immediately. If the user is disconnected when they select a funding method and press **Continue**, the widget opens the host’s popup from that click. It keeps the funding picker visible and continues with the chosen method once the host supplies the connected provider.
 
+Once the provider confirms an account, it starts one balance read while the tab is visible and online. A closed deposit widget can also preload its configured token and chains. Opening **Deposit with Wallet** reuses the in-memory balance or joins the pending read. If the balance is over 30 seconds old, the funding screen displays it while refreshing in the background. A closed widget does no periodic polling.
+
+If you mount the widget later and use a custom middleware or client ID, set `apiBaseUrl` and `identity.clientId` on `NexusProvider.config` so the first read uses that service. A mounted widget can override either value. Balance snapshots are scoped to the endpoint, client ID and wallet account.
+
 ```tsx
 import { NexusProvider, NexusWidget } from "@avail-project/widgets";
 

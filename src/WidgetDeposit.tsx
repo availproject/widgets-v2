@@ -31,6 +31,8 @@ type DepositProps = Pick<
   "connectedAddress" | "onSelectMethod" | "onStart" | "onComplete" | "onError"
 > & {
   config: ResolvedWidgetConfig;
+  baseUrl?: string;
+  clientId: string;
   documented: boolean;
   closeWidget?: () => void;
   destinationTokens: readonly DepositDestinationToken[];
@@ -39,6 +41,8 @@ type DepositProps = Pick<
 
 export function WidgetDeposit({
   config,
+  baseUrl,
+  clientId,
   connectedAddress,
   onSelectMethod,
   onStart,
@@ -62,10 +66,10 @@ export function WidgetDeposit({
   const telemetry = disabled || (requireIdentity && !identifiedHost) ? undefined : config.telemetry;
   const onAction = useMemo(() => createTransport(telemetry), [telemetry]);
   const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
-  const clientId =
-    config.clientId ??
-    (documented || wallet.providerConfigured ? wallet.config.identity.clientId : "widgets-v3");
-  const flowConfig = useMemo(() => ({ ...config, clientId }), [config, clientId]);
+  const flowConfig = useMemo(
+    () => ({ ...config, apiBaseUrl: baseUrl, clientId }),
+    [config, baseUrl, clientId],
+  );
   const wrongAccount = Boolean(
     connectedAddress &&
       wallet.account &&
@@ -78,14 +82,14 @@ export function WidgetDeposit({
     try {
       return {
         client: createIntentClient({
-          baseUrl: config.apiBaseUrl,
+          baseUrl,
           clientId,
         }),
       };
     } catch (e) {
       return { error: widgetError(e) };
     }
-  }, [config.apiBaseUrl, clientId]);
+  }, [baseUrl, clientId]);
   useEffect(() => {
     onAction("widget.opened");
     if (!disabled) log("info", "widget.opened");
@@ -144,7 +148,7 @@ export function WidgetDeposit({
     config.validation?.minAmount,
     config.validation?.maxAmount,
     clientId,
-    config.apiBaseUrl,
+    baseUrl,
   ].join("/");
   const identity = `${contextKey}/${visiblePage}`;
   const onFlowAction = useCallback(

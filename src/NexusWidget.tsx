@@ -4,6 +4,7 @@ import { isLegacyDepositConfig, normalizeDepositConfig } from "./compat/deposit-
 import { notifyHost } from "./compat/host-events";
 import type { DepositDestinationToken, WidgetConfig } from "./config.js";
 import type { Address } from "./evm.js";
+import { useWidgetFundingPreload } from "./flows/useWidgetFundingPreload";
 import { WidgetPresentation } from "./ui/WidgetPresentation";
 import { WidgetDeposit } from "./WidgetDeposit";
 
@@ -96,6 +97,12 @@ export function NexusWidget({
     }
   }, [config, selected, pickDestination, onConnectClick, onConnectWallet]);
 
+  const scope = useWidgetFundingPreload(
+    result.config,
+    !!result.documented,
+    !!result.choosing,
+    host.connectedAddress,
+  );
   const content = (
     <WidgetPresentation
       appearance={result.config?.appearance}
@@ -132,6 +139,8 @@ export function NexusWidget({
             key={result.documented ? "documented" : "current"}
             {...host}
             config={result.config}
+            baseUrl={scope.baseUrl}
+            clientId={scope.clientId}
             documented={result.documented}
             closeWidget={closeWidget}
             destinationTokens={result.tokens}

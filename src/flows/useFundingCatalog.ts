@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Balance, Chain, IntentClient, Token } from "../api/client";
 import { widgetError } from "../api/errors";
-import { BALANCE_TIMEOUT_MS } from "../balance-policy";
-import { canonicalToken, sameToken } from "./funding";
+import { canonicalToken } from "./funding";
+import { loadFundingMetadata, peekFundingMetadata } from "./funding-metadata";
 import type { DepositFlowProps } from "./types";
 import { useFundingBalances } from "./useFundingBalances";
 import { useWalletBalance } from "./useWalletBalance";
@@ -44,10 +44,6 @@ export function useFundingCatalog({ client, account, config, provider }: Deposit
     if (!configured || !validAccount) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const timeout = setTimeout(
-      () => controller.abort(new DOMException("Loading deposit assets timed out.", "TimeoutError")),
-      BALANCE_TIMEOUT_MS,
-    );
     const target = { client, chainId, address: tokenAddress };
     // Keep a usable wallet fallback mounted while retrying this same destination.
     setSnapshot((previous) =>
@@ -57,36 +53,22 @@ export function useFundingCatalog({ client, account, config, provider }: Deposit
         ? previous
         : target,
     );
-    Promise.all([
-      client.getTokens({ chainId, contract: tokenAddress, unverified: "true" }, signal),
-      client.getChains({ destinationChain: chainId, destinationToken: tokenAddress }, signal),
-    ])
-      .then(([page, chains]) => {
-        if (signal.aborted) return;
-        const token = page.tokens.find(
-          (asset) => asset.chainId === chainId && sameToken(asset.address, tokenAddress),
-        );
-        if (!token)
-          throw new Error(
-            "The configured destination token is unavailable. Ask the app to check its token and network.",
-          );
-        setSnapshot({ ...target, metadata: { token, chains } });
+    loadFundingMetadata(client, chainId, tokenAddress, signal)
+      .then((metadata) => {
+        if (!signal.aborted) setSnapshot({ ...target, metadata });
       })
       .catch((issue) => {
-        if (!signal.aborted || signal.reason?.name === "TimeoutError")
-          setSnapshot({ ...target, error: widgetError(issue) });
-      })
-      .finally(() => clearTimeout(timeout));
-    return () => {
-      clearTimeout(timeout);
-      controller.abort();
-    };
+        if (!signal.aborted) setSnapshot({ ...target, error: widgetError(issue) });
+      });
+    return () => controller.abort();
   }, [client, chainId, tokenAddress, validAccount, configured, revision]);
   const current =
     snapshot?.client === client && snapshot.chainId === chainId && snapshot.address === tokenAddress
       ? snapshot
       : undefined;
-  const metadata = current?.metadata;
+  const metadata =
+    current?.metadata ??
+    (configured && validAccount ? peekFundingMetadata(client, chainId, tokenAddress) : undefined);
   const complete = Boolean(metadata && balanceData);
   const missingHolding =
     balanceData && !hasDestinationBalance(balanceData.balances, chainId, tokenAddress);

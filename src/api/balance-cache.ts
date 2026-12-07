@@ -51,6 +51,7 @@ type Flight = ReturnType<typeof newFlight>;
 type Entry = {
   snapshot: BalanceSnapshot;
   listeners: Set<() => void>;
+  owners: number;
   flight?: Flight;
   forceNext: boolean;
   retryAt: number;
@@ -100,7 +101,7 @@ export function createBalanceCache() {
   function trim() {
     if (entries.size <= retainedScopes) return;
     for (const [key, entry] of entries) {
-      if (entry.listeners.size || entry.flight) continue;
+      if (entry.owners || entry.listeners.size || entry.flight) continue;
       clearTimeout(entry.timer);
       entries.delete(key);
       if (entries.size <= retainedScopes) break;
@@ -111,12 +112,20 @@ export function createBalanceCache() {
     const entry: Entry = entries.get(key) ?? {
       snapshot: empty,
       listeners: new Set<() => void>(),
+      owners: 0,
       forceNext: false,
       retryAt: 0,
     };
     entries.delete(key);
     entries.set(key, entry);
     return entry;
+  }
+  function releaseUnusedFlight(entry: Entry) {
+    if (entry.owners || !entry.flight || entry.flight.waiters) return;
+    stopFlight(entry);
+    entry.snapshot = { ...entry.snapshot, refreshing: false };
+    notify(entry);
+    trim();
   }
   function subscribeToFlight(entry: Entry, flight: Flight, signal?: AbortSignal) {
     flight.waiters++;
@@ -131,12 +140,7 @@ export function createBalanceCache() {
       function abort() {
         release();
         reject(signal?.reason);
-        if (flight.waiters === 0 && entry.flight === flight) {
-          stopFlight(entry);
-          entry.snapshot = { ...entry.snapshot, refreshing: false };
-          notify(entry);
-          trim();
-        }
+        if (entry.flight === flight) releaseUnusedFlight(entry);
       }
       flight.promise.then(
         (value) => {
@@ -197,6 +201,15 @@ export function createBalanceCache() {
     trim();
   }
   return {
+    retain(scope: BalanceScope) {
+      const entry = acquire(scope);
+      entry.owners++;
+      return () => {
+        entry.owners--;
+        releaseUnusedFlight(entry);
+        trim();
+      };
+    },
     peek(scope: BalanceScope): BalanceSnapshot {
       const entry = entries.get(keyFor(scope));
       if (!entry) return empty;

@@ -10,6 +10,25 @@ export function canRefreshBalances() {
   );
 }
 
+/** Start a speculative read once, including when the tab initially opens offline or hidden. */
+export function whenBalanceReadsAvailable(read: () => void) {
+  let stopped = false;
+  function stop() {
+    stopped = true;
+    document.removeEventListener("visibilitychange", start);
+    window.removeEventListener("online", start);
+  }
+  function start() {
+    if (stopped || !canRefreshBalances()) return;
+    stop();
+    read();
+  }
+  document.addEventListener("visibilitychange", start);
+  window.addEventListener("online", start);
+  queueMicrotask(start);
+  return stop;
+}
+
 /** The caller performs the initial read. Browser events and the visible timer share one refresh. */
 export function watchBalanceVisibility(refresh: () => void, onUnavailable?: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;

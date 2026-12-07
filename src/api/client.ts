@@ -25,6 +25,8 @@ type Query = Record<string, string | number | readonly (string | number)[] | und
 
 export function createIntentClient(config: ClientConfig) {
   const base = new URL(config.baseUrl ?? mainnetMiddleware);
+  base.hash = "";
+  base.pathname = base.pathname.replace(/\/+$/, "");
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
   if (base.protocol !== "https:" && !(loopback && base.protocol === "http:")) {
     throw new Error("Use HTTPS for the middleware URL.");
@@ -81,7 +83,9 @@ export function createIntentClient(config: ClientConfig) {
       signal,
     );
   return {
+    scopeKey: JSON.stringify([base.href, config.clientId.trim()]),
     peekBalances: (account: string) => balanceCache.peek(balanceScope(account)),
+    retainBalances: (account: string) => balanceCache.retain(balanceScope(account)),
     subscribeBalances: (account: string, notify: () => void) =>
       balanceCache.subscribe(balanceScope(account), notify),
     loadBalances: (account: string, options?: { signal?: AbortSignal; force?: boolean }) =>

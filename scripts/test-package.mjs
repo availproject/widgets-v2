@@ -88,7 +88,7 @@ function HostWidget() {
   });
 }
 createElement(NexusProvider, {
-  config: { network: "mainnet", identity: { clientId: "consumer" }, observability: { disableLogging: true } },
+  config: { network: "mainnet", apiBaseUrl: "https://middleware.example", identity: { clientId: "consumer" }, observability: { disableLogging: true } },
   children: createElement(HostWidget),
 });
 `,

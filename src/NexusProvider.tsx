@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import type { Address } from "./evm.js";
+import { createFundingPreload, ProviderFunding, preloadClient } from "./funding-preload";
 import { createHostSession, type HostWallet } from "./host-wallet.js";
 import { useStore } from "./store.js";
 
@@ -7,6 +8,8 @@ export type { HostWallet } from "./host-wallet.js";
 
 export interface NexusProviderConfig {
   network?: "mainnet";
+  /** Middleware used for connected balances before a widget mounts and by widgets without an override. */
+  apiBaseUrl?: string;
   identity?: { clientId?: string };
   observability?: { disableLogging?: boolean };
 }
@@ -16,7 +19,12 @@ export interface NexusProviderProps {
   children: ReactNode;
 }
 
-function providerConfig(network?: string, clientId?: string, disableLogging = false) {
+function providerConfig(
+  network?: string,
+  clientId?: string,
+  disableLogging = false,
+  apiBaseUrl?: string,
+) {
   if (network !== undefined && network !== "mainnet")
     throw new Error("This widget supports the mainnet Nexus network only.");
   const hostname = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
@@ -26,6 +34,7 @@ function providerConfig(network?: string, clientId?: string, disableLogging = fa
     );
   return {
     network: "mainnet" as const,
+    apiBaseUrl,
     identity: { clientId: clientId?.trim() || (!local && hostname) || "localhost" },
     observability: { disableLogging },
   };
@@ -45,25 +54,46 @@ const Context = createContext<
 
 export function NexusProvider({ provider, config, children }: NexusProviderProps) {
   const session = useMemo(createHostSession, []);
+  const funding = useMemo(createFundingPreload, []);
   const configured = config !== undefined;
   const network = config?.network;
   const clientId = config?.identity?.clientId;
   const disableLogging = config?.observability?.disableLogging;
+  const apiBaseUrl = config?.apiBaseUrl;
   const value = useMemo(
     () => ({
       session,
       direct: provider,
       configured,
       explicitIdentity: Boolean(clientId?.trim()),
-      config: providerConfig(network, clientId, disableLogging),
+      config: providerConfig(network, clientId, disableLogging, apiBaseUrl),
     }),
-    [session, provider, configured, network, clientId, disableLogging],
+    [session, provider, configured, network, clientId, disableLogging, apiBaseUrl],
   );
   useEffect(() => {
     if (provider) void session.init(provider, undefined, true).catch(() => {});
     return session.disconnect;
   }, [provider, session]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  const defaultClientId = configured ? value.config.identity.clientId : "widgets-v3";
+  useEffect(() => {
+    const client = preloadClient(apiBaseUrl, defaultClientId);
+    const sync = () => {
+      const state = session.state.getSnapshot();
+      const current = provider ? provider === state.provider : !state.fromProp;
+      funding.setAccount(current ? state.account : undefined, client);
+    };
+    const unsubscribe = session.state.subscribe(sync);
+    sync();
+    return () => {
+      unsubscribe();
+      funding.setAccount(undefined, undefined);
+    };
+  }, [provider, session, funding, apiBaseUrl, defaultClientId]);
+  return (
+    <Context.Provider value={value}>
+      <ProviderFunding.Provider value={funding}>{children}</ProviderFunding.Provider>
+    </Context.Provider>
+  );
 }
 
 export interface NexusWallet {
