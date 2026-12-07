@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { TokenSelector } from "../../ui/TokenSelector";
 import { fundingOptions } from "../funding-options";
 import type { FundingCatalog } from "../useFundingCatalog";
@@ -7,33 +8,54 @@ export function FundingPicker({
   ids,
   editing,
   screen,
-  description,
+  account,
+  loading,
+  error,
+  onRetry,
+  onObserve,
   onSelect,
   onBack,
-  onHistory,
+  onClose,
   onChain,
 }: {
-  catalog: FundingCatalog;
+  catalog?: FundingCatalog;
   ids: string[];
   editing?: string;
   screen?: boolean;
-  description?: string;
+  account?: string;
+  loading?: boolean;
+  error?: string;
+  onRetry?(): void;
+  onObserve?: () => () => void;
   onSelect(id: string): void;
   onBack(): void;
-  onHistory?(): void;
+  onClose?(): void;
   onChain(): void;
 }) {
+  useEffect(() => onObserve?.(), [onObserve]);
   return (
     <TokenSelector
       title={screen ? "Select Token" : editing ? "Change token" : "Add another token"}
-      description={description}
+      description={
+        account && (
+          <>
+            From{" "}
+            <b>
+              {account.slice(0, 6)}…{account.slice(-4)}
+            </b>
+          </>
+        )
+      }
+      loading={loading}
+      error={error}
+      onRetry={onRetry}
       sheet={!screen}
-      tokens={fundingOptions(catalog, ids, "exact-in", editing)}
+      tokens={catalog ? fundingOptions(catalog, ids, "exact-in", editing) : []}
       selected={editing ? [editing] : []}
       emptyLabel={ids.length ? "No more tokens available" : "No tokens in this wallet"}
       onSelect={onSelect}
       onBack={onBack}
-      onHistory={onHistory}
+      onClose={onClose}
       onChain={onChain}
     />
   );

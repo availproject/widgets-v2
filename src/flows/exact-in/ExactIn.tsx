@@ -25,26 +25,17 @@ function Form({
   props,
   catalog,
   freshness,
-  observe,
+  firstSource,
+  onChooseFirst,
 }: {
   props: DepositFlowProps;
   catalog: FundingCatalog;
   freshness: ReactNode;
-  observe: () => () => void;
+  firstSource: string;
+  onChooseFirst(): void;
 }) {
-  const [amounts, setAmounts] = useState<Amounts>(() =>
-    props.initialFunding &&
-    catalog.balances.some((a) => assetId(a.chainId, a.address) === props.initialFunding?.id)
-      ? { [props.initialFunding.id]: props.initialFunding.amount }
-      : {},
-  );
-  const [pick, setPick] = useState<string | undefined>(() =>
-    Object.keys(amounts).length && props.initialFunding
-      ? props.initialFunding.select === "add"
-        ? "add"
-        : props.initialFunding.id
-      : undefined,
-  );
+  const [amounts, setAmounts] = useState<Amounts>(() => ({ [firstSource]: "" }));
+  const [pick, setPick] = useState<string>();
   const [activeRow, setActiveRow] = useState<string>();
   const [quote, setQuote] = useState<Quote>();
   const [direct, setDirect] = useState<DirectOptions>();
@@ -52,12 +43,15 @@ function Form({
   const [error, setError] = useState("");
   const [offerRoute, setOfferRoute] = useState(false);
 
-  const editedQuote = useEditedQuote(props, catalog, amounts, !pick && !busy && !quote && !direct);
+  const editedQuote = useEditedQuote(
+    props,
+    catalog,
+    amounts,
+    !catalog.walletOnly && !pick && !busy && !quote && !direct,
+  );
   const controller = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => controller.current?.abort(), []);
   const ids = Object.keys(amounts);
-  const choosingFirst = !ids.length;
-  useEffect(() => (choosingFirst ? observe() : undefined), [choosingFirst, observe]);
   const edit = () => {
     controller.current?.abort();
     setQuote(undefined);
@@ -89,6 +83,7 @@ function Form({
         setDirect(plan);
         return;
       }
+      if (catalog.walletOnly) throw new Error("Refresh funding assets to check a routed deposit.");
       props.onAction("quote.requested");
       const result = await quoteExactIn(props, catalog, amounts, current.signal);
       if (!current.signal.aborted) {
@@ -101,7 +96,10 @@ function Form({
         setError(message);
         props.onError?.(message);
         setOfferRoute(
-          e instanceof DirectError && e.reason === "gas" && !props.config.destination?.call,
+          !catalog.walletOnly &&
+            e instanceof DirectError &&
+            e.reason === "gas" &&
+            !props.config.destination?.call,
         );
       }
     } finally {
@@ -118,12 +116,12 @@ function Form({
         quote={quote}
         onDone={props.onBack}
         onBack={edit}
-        onRefresh={() => void load(true)}
+        onRefresh={() => void load(Boolean(quote))}
       />
     );
   const chooseSource = (id: string) => {
     setAmounts((previous) =>
-      !pick || pick === "add"
+      pick === "add"
         ? { ...previous, [id]: "" }
         : Object.fromEntries(
             Object.entries(previous).map(([key, amount]) =>
@@ -137,25 +135,14 @@ function Form({
     props.onAction("sources.changed");
   };
   const removeSource = (id: string) => {
-    setAmounts((previous) =>
-      Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)),
-    );
     edit();
     props.onAction("sources.changed");
+    if (ids.length === 1) onChooseFirst();
+    else
+      setAmounts((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)),
+      );
   };
-  if (!ids.length)
-    return (
-      <FundingPicker
-        screen
-        description={`From ${props.account.slice(0, 6)}…${props.account.slice(-4)}`}
-        onHistory={props.onHistory}
-        catalog={catalog}
-        ids={ids}
-        onChain={() => props.onAction("chain.selected")}
-        onSelect={chooseSource}
-        onBack={props.onBack}
-      />
-    );
   const warning = fundingWarning(
     ids,
     catalog.balances,
@@ -183,7 +170,7 @@ function Form({
         <ScreenHeader
           title={`Deposit ${catalog.token.symbol}`}
           action={<HistoryButton onClick={props.onHistory} />}
-          onBack={props.onBack}
+          onBack={onChooseFirst}
         />
         <DepositDestination
           amount={output}
@@ -238,12 +225,14 @@ function Form({
                 />
               );
             })}
-            <button type="button" className="nx-spend-select" onClick={() => setPick("add")}>
-              Add another token{" "}
-              <span className="nx-spend-plus" aria-hidden="true">
-                +
-              </span>
-            </button>
+            {!catalog.walletOnly && (
+              <button type="button" className="nx-spend-select" onClick={() => setPick("add")}>
+                Add another token{" "}
+                <span className="nx-spend-plus" aria-hidden="true">
+                  +
+                </span>
+              </button>
+            )}
           </div>
         </fieldset>
         <div className="nx-spend-fees">
@@ -287,24 +276,36 @@ function Form({
   );
 }
 export default function ExactIn(props: DepositFlowProps) {
+  const [firstSource, setFirstSource] = useState<string>();
   const { catalog, error, retry, balanceStatus, refreshBalances, observeBalances } =
-    useFundingCatalog(props.client, props.account, props.config.destination);
-  if (error)
+    useFundingCatalog(props);
+  if (!firstSource || !catalog)
     return (
-      <section className="nx-panel">
-        <ScreenHeader title="Funding assets" onBack={props.onBack} />
-        <p role="alert">{error}</p>
-        <button type="button" className="nx-secondary" onClick={retry}>
-          Try again
-        </button>
-      </section>
+      <FundingPicker
+        screen
+        account={props.account}
+        catalog={catalog}
+        ids={[]}
+        loading={!catalog && !error}
+        error={catalog?.walletOnly ? balanceStatus.error : error}
+        onRetry={retry}
+        onObserve={observeBalances}
+        onChain={() => props.onAction("chain.selected")}
+        onSelect={(id) => {
+          setFirstSource(id);
+          props.onAction("token.selected");
+          props.onAction("sources.changed");
+        }}
+        onBack={props.onBack}
+        onClose={props.onClose ?? props.onBack}
+      />
     );
-  if (!catalog) return <Waiting onBack={props.onBack} />;
   return (
     <Form
       props={props}
       catalog={catalog}
-      observe={observeBalances}
+      firstSource={firstSource}
+      onChooseFirst={() => setFirstSource(undefined)}
       freshness={
         <BalanceFreshness
           status={balanceStatus}
