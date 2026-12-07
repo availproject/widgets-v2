@@ -73,8 +73,10 @@ it("keeps direct entry and manual host connection available without opening a po
   const navigation = createDepositNavigation("wallet");
   expect(fundingPage(navigation.state.getSnapshot().page, false)).toBe("home");
   expect(fundingPage(navigation.state.getSnapshot().page, true)).toBe("wallet");
-  await navigation.choose("wallet", false, undefined, vi.fn(), vi.fn());
-  expect(navigation.state.getSnapshot().message).toMatch(/host app/i);
+  const failed = vi.fn();
+  await navigation.choose("wallet", false, undefined, vi.fn(), failed);
+  expect(navigation.state.getSnapshot().message).toMatch(/wallet connection is unavailable/i);
+  expect(failed).toHaveBeenCalledWith(navigation.state.getSnapshot().message);
   navigation.connected();
   expect(navigation.state.getSnapshot().message).toBeUndefined();
   expect(fundingPage(navigation.state.getSnapshot().page, true)).toBe("wallet");

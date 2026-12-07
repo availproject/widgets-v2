@@ -1,4 +1,5 @@
 import type { Quote } from "../api/types";
+import { signatureStep } from "../execution/quote-signatures";
 import type { ExecutionStep } from "../execution/wallet";
 import type { ProgressStep } from "../ui/Progress";
 
@@ -14,9 +15,9 @@ export function pendingSteps(quote?: Quote): ProgressStep[] {
       add(`approval-${i}`, "Approve source token");
   });
   quote.submitRequirements.requiredSignatures.forEach((s, i) => {
-    if (s.kind === "sourceApproval") add(`permit-${i}`, "Sign token permission");
+    const step = signatureStep(s, i, quote);
+    add(step.id, step.label);
   });
-  add("intent", "Sign deposit intent");
   for (const s of quote.nativeTransactions) add(`native-${s.sourceIndex}`, "Deposit native token");
   add("submit", "Submit deposit");
   add("status", "Tracking deposit");

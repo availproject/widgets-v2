@@ -37,12 +37,10 @@ export function createDepositNavigation(initial: Page) {
       return;
     }
     if (!open) {
-      state.set({
-        page: method,
-        method,
-        opening: false,
-        message: "Connect a wallet in the host app to continue.",
-      });
+      const message =
+        "Wallet connection is unavailable here. Connect your wallet in the host app to continue.";
+      state.set({ page: method, method, opening: false, message });
+      onFailure(message);
       return;
     }
     const attempt = ++revision;

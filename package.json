@@ -58,6 +58,7 @@
   },
   "sideEffects": false,
   "dependencies": {
+    "decimal.js": "10.6.0",
     "loglevel": "1.9.2"
   }
 }

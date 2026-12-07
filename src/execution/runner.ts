@@ -1,28 +1,15 @@
-import { type Abi, encodeFunctionData, getTypesForEIP712Domain } from "viem";
+import { type Abi, encodeFunctionData } from "viem";
 import type { IntentClient, IntentStatusResult, Quote, SubmitRequest } from "../api/client";
 import { ApiError } from "../api/errors";
 import type { Hex } from "../evm";
+import { assertLive, checkSignaturePlan, signRequirements } from "./quote-signatures";
 import { createRecoveryStore, journal, type RecoveryOptions, sendConfirmed } from "./recovery";
-import {
-  address,
-  delay,
-  hex,
-  selectChain,
-  verifyWallet,
-  type WalletContext,
-  withWalletLock,
-} from "./wallet";
+import { address, delay, hex, verifyWallet, type WalletContext, withWalletLock } from "./wallet";
 
 interface RunOptions extends WalletContext, RecoveryOptions {
   client: IntentClient;
   quote: Quote;
-}
-type Signature = SubmitRequest["signatures"][number];
-
-function assertLive(quote: Quote) {
-  if (BigInt(quote.expiry) * 1000n <= BigInt(Date.now())) {
-    throw new Error("This quote expired. Review a new quote before signing.");
-  }
+  signed?: WeakMap<object, Hex>;
 }
 function nativeCall(item: Quote["nativeTransactions"][number], signature: Hex) {
   const args: unknown[] = [item.vaultRequest, signature, BigInt(item.sourceIndex)];
@@ -38,67 +25,6 @@ function nativeCall(item: Quote["nativeTransactions"][number], signature: Hex) {
     ...(item.gas === undefined ? {} : { gas: BigInt(item.gas) }),
   };
 }
-async function signRequirements(options: RunOptions) {
-  const { quote, account, provider, onStep } = options;
-  const signatures: Signature[] = [];
-  const intent = quote.submitRequirements.requiredSignatures.find((item) => item.kind === "intent");
-  if (!intent) throw new Error("The quote is missing its intent signature request.");
-  for (const [i, item] of quote.submitRequirements.requiredSignatures.entries()) {
-    if (item.kind !== "sourceApproval") continue;
-    await selectChain(options, item.chainId);
-    assertLive(quote);
-    const step = {
-      kind: "permit",
-      id: `permit-${i}`,
-      label: "Sign permission for this source token",
-      chainId: String(item.chainId),
-    } as const;
-    onStep?.({ ...step, state: "waiting" });
-    const domain = item.data.domain;
-    const domainTypes = getTypesForEIP712Domain({
-      domain: {
-        ...domain,
-        verifyingContract: address(domain.verifyingContract),
-        chainId: domain.chainId === undefined ? undefined : Number(domain.chainId),
-        salt: domain.salt ? hex(domain.salt) : undefined,
-      },
-    });
-    const typedData = { ...item.data, types: { ...item.data.types, EIP712Domain: domainTypes } };
-    const signature = hex(
-      await provider.request({
-        method: "eth_signTypedData_v4",
-        params: [account, JSON.stringify(typedData)],
-      }),
-    );
-    signatures.push({
-      kind: item.kind,
-      universe: item.universe,
-      signingScheme: item.signingScheme,
-      chainId: item.chainId,
-      tokenAddress: item.tokenAddress,
-      signature,
-    });
-    onStep?.({ ...step, state: "complete" });
-  }
-  await verifyWallet(options);
-  assertLive(quote);
-  const step = { kind: "intent", label: "Sign this reviewed deposit intent" } as const;
-  onStep?.({ ...step, state: "waiting" });
-  const intentSignature = hex(
-    await provider.request({
-      method: "personal_sign",
-      params: [hex(intent.data.message), account],
-    }),
-  );
-  signatures.unshift({
-    kind: "intent",
-    universe: intent.universe,
-    signingScheme: intent.signingScheme,
-    signature: intentSignature,
-  });
-  onStep?.({ ...step, state: "complete" });
-  return { signatures, intentSignature };
-}
 async function executeQuote(options: RunOptions) {
   const { quote, onStep, client } = options;
   if (!quote.isExecutable)
@@ -106,6 +32,7 @@ async function executeQuote(options: RunOptions) {
       quote.executionWarnings[0]?.message ??
         "This quote cannot execute. Change the sources and try again.",
     );
+  checkSignaturePlan(quote, options.account);
   await verifyWallet(options);
   const operation = quote.quoteId;
   const store =
@@ -152,6 +79,7 @@ async function executeQuote(options: RunOptions) {
     nativeTxReceipts.push({ sourceIndex: item.sourceIndex, txHash: hash });
   }
   await verifyWallet(options);
+  assertLive(quote);
   onStep?.({ kind: "submit", label: "Submit the signed deposit", state: "waiting" });
   const result = await client.submit(
     {

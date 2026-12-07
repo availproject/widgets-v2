@@ -3,7 +3,9 @@ import type { Quote } from "../src/api/types";
 import { eventStep, pendingSteps, updateStep } from "../src/flows/deposit-timeline";
 
 it("tracks separate approvals and permits on the same chain and updates the original submit row", () => {
+  const token = `0x${"ab".repeat(20)}`;
   const quote = {
+    input: [{ chainId: "EVM_1", tokenAddress: token, tokenSymbol: "USDC" }],
     allowances: [
       { deficit: "2", authorizationType: "approval" },
       { deficit: "0" },
@@ -11,24 +13,25 @@ it("tracks separate approvals and permits on the same chain and updates the orig
     ],
     submitRequirements: {
       requiredSignatures: [
-        { kind: "sourceApproval" },
         { kind: "intent" },
-        { kind: "sourceApproval" },
+        { kind: "sourceApproval", chainId: 1, tokenAddress: token },
+        { kind: "sourceApproval", chainId: 10, tokenAddress: token },
       ],
     },
     nativeTransactions: [{ sourceIndex: 4 }],
-  } as Quote;
+  } as unknown as Quote;
   const plan = pendingSteps(quote);
   expect(plan.map((s) => s.id)).toEqual([
     "approval-0",
     "approval-2",
-    "permit-0",
-    "permit-2",
     "intent",
+    "permit-1",
+    "permit-2",
     "native-4",
     "submit",
     "status",
   ]);
+  expect(plan.find((s) => s.id === "permit-1")?.label).toBe("Sign USDC spending permission");
   const waiting = updateStep(
     plan,
     eventStep({ kind: "submit", label: "Submit the signed deposit", state: "waiting" }),

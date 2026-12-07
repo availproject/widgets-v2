@@ -133,6 +133,9 @@ it("routes only attested contracts, preserves exact optional approval and reject
     output: { chainId: "EVM_8453", tokenAddress: token, amount: "1000000" },
     minAmountOut: "1000000",
     rff: {
+      destinations: [
+        { contract_address: `0x${token.slice(2).padStart(64, "0")}`, value: "1000000" },
+      ],
       destination_chain_id: "0x2105",
       recipient_address: `0x${target.slice(2).padStart(64, "0")}`,
       parties: [{ universe: "EVM", address: `0x${user.slice(2).padStart(64, "0")}` }],

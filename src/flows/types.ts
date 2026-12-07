@@ -1,4 +1,4 @@
-import type { ComponentType, LazyExoticComponent } from "react";
+import { type ComponentType, type LazyExoticComponent, lazy } from "react";
 import type { IntentClient } from "../api/client";
 import type { ResolvedWidgetConfig } from "../config";
 import type { WidgetAction } from "../diagnostics/actions";
@@ -18,4 +18,17 @@ export interface DepositFlowProps {
   onComplete?: (explorerUrl?: string) => void;
   onAction(action: WidgetAction): void;
 }
-export type DepositFlow = LazyExoticComponent<ComponentType<DepositFlowProps>>;
+export type DepositFlow = LazyExoticComponent<ComponentType<DepositFlowProps>> & {
+  preload(): void;
+};
+
+export function lazyDepositFlow(
+  load: () => Promise<{ default: ComponentType<DepositFlowProps> }>,
+): DepositFlow {
+  return Object.assign(lazy(load), {
+    // Dynamic import shares the module with the eventual render. Render handles load errors.
+    preload: () => {
+      void load().catch(() => {});
+    },
+  });
+}

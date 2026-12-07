@@ -55,6 +55,8 @@ export function DepositReview({
   catalog,
 }: ReviewProps) {
   const values = useMemo(() => reviewValues({ catalog, quote, direct }), [catalog, quote, direct]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: completed signatures can be reused only within this reviewed quote, account and wallet.
+  const signed = useMemo(() => new WeakMap<object, Hex>(), [quote, account, provider]);
   const [history, setHistory] = useState(false);
   const [working, setWorking] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
@@ -127,7 +129,15 @@ export function DepositReview({
       } else if (quote) {
         if (!tracking) {
           journal?.begin(quote.quoteId);
-          const submitted = await runQuote({ client, account, provider, quote, onStep, signal });
+          const submitted = await runQuote({
+            client,
+            account,
+            provider,
+            quote,
+            signed,
+            onStep,
+            signal,
+          });
           tracking = submitted.quoteId;
           onAction("intent.submitted");
         }

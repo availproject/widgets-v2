@@ -9,9 +9,18 @@ import { sameToken } from "./funding";
 
 // The API accepts literal destination calldata and does not echo its decoded beneficiary.
 // Keep the app-approved target and beneficiary with the exact reviewed quote.
-const reviewedContracts = new WeakMap<Quote, { contract: Address; beneficiary: Address }>();
+const reviewedContracts = new WeakMap<
+  Quote,
+  { contract: Address; beneficiary: Address; amount: string }
+>();
 export function reviewedContract(quote: Quote) {
   return reviewedContracts.get(quote);
+}
+export function depositAmount(quote: Quote): string {
+  return (
+    reviewedContract(quote)?.amount ??
+    (quote.tradeType === "exactInput" ? quote.minAmountOut : quote.output.amount)
+  );
 }
 
 // Circle-issued mainnet USDC. Match deployments, never the user-controlled symbol.
@@ -36,6 +45,23 @@ function checkRelay(quote: Quote) {
     throw new Error(
       "Choose one supported source of native USDC. This route cannot guarantee a contract deposit for every source.",
     );
+}
+function relayMinimum(quote: Quote) {
+  checkRelay(quote);
+  // The single-token Relay order binds the amount to sign in the RFF destination.
+  const [credit] = quote.rff.destinations ?? [];
+  if (
+    quote.rff.destinations?.length !== 1 ||
+    credit.contract_address.slice(2).toLowerCase() !==
+      quote.output.tokenAddress.slice(2).toLowerCase().padStart(64, "0") ||
+    !/^[0-9]+$/.test(quote.minAmountOut) ||
+    credit.value !== quote.minAmountOut ||
+    BigInt(credit.value) <= 0n
+  )
+    throw new Error(
+      "The route did not guarantee a positive amount of the configured destination token.",
+    );
+  return BigInt(credit.value);
 }
 function validateOutput(quote: Quote, request: QuoteRequest) {
   if (
@@ -103,8 +129,7 @@ export async function requestDepositQuote(
   let amount: bigint;
   if (request.tradeType === "exactInput") {
     const preview = validateOutput(await client.quote(relay, signal), relay);
-    checkRelay(preview);
-    amount = BigInt(preview.minAmountOut);
+    amount = relayMinimum(preview);
   } else {
     amount = BigInt(request.output.amount ?? "0");
     if (!relay.sources)
@@ -114,42 +139,55 @@ export async function requestDepositQuote(
       }));
   }
   if (amount <= 0n) throw new Error("The service could not guarantee a positive deposit amount.");
-  checkAmount(amount);
-  const call = dest.call(amount, account);
-  if (!call.data || call.data === "0x" || (call.value ?? 0n) !== 0n)
-    throw new Error("This USDC deposit requires a contract call without a native token payment.");
-  const requested = callApproval(call, amount);
-  // Relay estimates destination gas. Its API does not accept a gas limit or prove native funding.
-  const calls = [{ to: call.to, data: call.data, value: "0" }];
-  if (requested) {
-    calls.unshift({
-      to: dest.token,
-      data: encodeFunctionData({
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [requested.spender, requested.amount],
-      }),
-      value: "0",
-    });
-  }
-  const signed = validateOutput(
-    await client.quote(
-      {
-        ...relay,
-        destinationCalls: calls,
-      },
-      signal,
-    ),
-    relay,
-  );
-  checkRelay(signed);
-  if (
-    BigInt(signed.minAmountOut) < amount ||
-    (request.tradeType === "exactInput" && BigInt(signed.minAmountOut) !== amount)
-  )
-    throw new Error(
-      "The guaranteed amount changed while pricing the contract call. Refresh the quote or deposit directly.",
+  // Destination execution can reduce the discovery quote's floor. Rebuild both calls
+  // against an observed call-bearing floor; bound requests while the price is moving.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    signal?.throwIfAborted();
+    const call = dest.call(amount, account);
+    if (!call.data || call.data === "0x" || (call.value ?? 0n) !== 0n)
+      throw new Error("This USDC deposit requires a contract call without a native token payment.");
+    const requested = callApproval(call, amount);
+    // Relay estimates destination gas. Its API does not accept a gas limit or prove native funding.
+    const calls = [{ to: call.to, data: call.data, value: "0" }];
+    if (requested) {
+      calls.unshift({
+        to: dest.token,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [requested.spender, requested.amount],
+        }),
+        value: "0",
+      });
+    }
+    const signed = validateOutput(
+      await client.quote(
+        {
+          ...relay,
+          destinationCalls: calls,
+        },
+        signal,
+      ),
+      relay,
     );
-  reviewedContracts.set(signed, { contract: call.to, beneficiary: account });
-  return signed;
+    signal?.throwIfAborted();
+    const minimum = relayMinimum(signed);
+    if (minimum >= amount) {
+      checkAmount(amount);
+      reviewedContracts.set(signed, {
+        contract: call.to,
+        beneficiary: account,
+        amount: amount.toString(),
+      });
+      return signed;
+    }
+    if (request.tradeType === "exactOutput")
+      throw new Error(
+        "The route cannot guarantee your requested deposit amount. Choose another source or amount.",
+      );
+    amount = minimum;
+  }
+  throw new Error(
+    "The route's guaranteed amount kept falling. Request a new quote or choose another funding source.",
+  );
 }

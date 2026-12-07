@@ -1,15 +1,19 @@
-import type { Address, Hex } from "viem";
+import { type Address, encodeFunctionData, erc20Abi, type Hex, stringToHex, toHex } from "viem";
 import { expect, it, vi } from "vitest";
 import { createIntentClient, type Quote } from "../src/api/client";
 import { runQuote } from "../src/execution/runner";
-import type { WalletProvider } from "../src/execution/wallet";
+import type { ExecutionStep, WalletProvider } from "../src/execution/wallet";
 
-it("waits for approvals, signs the permit and intent, and submits the confirmed native deposit", async () => {
+const prefix = "Sign this intent to proceed \n";
+const spender = "0x3333333333333333333333333333333333333333";
+function fixture() {
   const account: Address = "0x1111111111111111111111111111111111111111";
   const token: Address = "0x2222222222222222222222222222222222222222";
   const txHash = `0x${"ab".repeat(32)}` as Hex;
   const signature = `0x${"bb".repeat(65)}` as Hex;
+  const message = stringToHex(prefix + txHash);
   const flow: string[] = [];
+  const steps: string[] = [];
   const provider: WalletProvider = {
     request: vi.fn(async ({ method, params }) => {
       if (method === "eth_accounts") return [account];
@@ -23,15 +27,21 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
         return { status: "0x1" };
       }
       if (method === "eth_signTypedData_v4") {
-        expect(JSON.parse(String(params?.[1])).types.EIP712Domain).toContainEqual({
-          name: "chainId",
-          type: "uint256",
-        });
+        const typed = JSON.parse(String(params?.[1]));
+        expect(params?.[0]).toBe(account);
+        const salted = typed.primaryType === "MetaTransaction";
+        expect(typed.types.EIP712Domain).toEqual([
+          { name: "name", type: "string" },
+          { name: "version", type: "string" },
+          ...(salted ? [] : [{ name: "chainId", type: "uint256" }]),
+          { name: "verifyingContract", type: "address" },
+          ...(salted ? [{ name: "salt", type: "bytes32" }] : []),
+        ]);
         flow.push("permit");
         return signature;
       }
       if (method === "personal_sign") {
-        expect(params).toEqual(["0xcafe", account]);
+        expect(params).toEqual([message, account]);
         flow.push("intent");
         return signature;
       }
@@ -40,6 +50,8 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
   };
   const quote = {
     quoteId: txHash,
+    rffHash: txHash,
+    input: [{ chainId: "EVM_1", tokenAddress: token, tokenSymbol: "USDC" }],
     provider: "relay",
     expiry: String(Math.floor(Date.now() / 1000) + 600),
     isExecutable: true,
@@ -55,7 +67,15 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
         authorizationType: "approve",
         approval: { to: token, value: "0", data: "0x0102" },
       },
-      { chainId: 1, owner: account, deficit: "1", authorizationType: "permit" },
+      {
+        chainId: 1,
+        owner: account,
+        spender,
+        tokenAddress: token,
+        required: "4000867",
+        deficit: "4000867",
+        authorizationType: "permit",
+      },
     ],
     submitRequirements: {
       requiredSignatures: [
@@ -63,7 +83,7 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
           kind: "intent",
           universe: "EVM",
           signingScheme: "personal_sign",
-          data: { message: "0xcafe" },
+          data: { message, messagePrefix: prefix, hash: txHash },
         },
         {
           kind: "sourceApproval",
@@ -73,9 +93,23 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
           signingScheme: "eip712",
           data: {
             domain: { name: "Token", version: "1", chainId: 1, verifyingContract: token },
-            types: { Permit: [{ name: "owner", type: "address" }] },
+            types: {
+              Permit: [
+                { name: "owner", type: "address" },
+                { name: "spender", type: "address" },
+                { name: "value", type: "uint256" },
+                { name: "nonce", type: "uint256" },
+                { name: "deadline", type: "uint256" },
+              ],
+            },
             primaryType: "Permit",
-            message: { owner: account },
+            message: {
+              owner: account,
+              spender,
+              value: "4000867",
+              nonce: "35",
+              deadline: String(2n ** 256n - 1n),
+            },
           },
         },
       ],
@@ -117,12 +151,113 @@ it("waits for approvals, signs the permit and intent, and submits the confirmed 
     flow.push("submit");
     return Response.json({ quoteId: txHash, status: "created" });
   });
-  await runQuote({
+  const options = {
+    onStep: (s: ExecutionStep) => steps.push(`${s.id ?? s.kind}/${s.state}`),
     account,
     provider,
     quote,
     client: createIntentClient({ clientId: "test", fetch: fetcher }),
+    signed: new WeakMap<object, Hex>(),
     saveCheckpoint: () => {},
-  });
-  expect(flow).toEqual(["send", "receipt", "permit", "intent", "send", "receipt", "submit"]);
+  };
+  return { options, flow, steps, fetcher };
+}
+
+it.each(["exactInput", "exactOutput"] as const)(
+  "follows %s quote signature order in the wallet, progress and submit",
+  async (tradeType) => {
+    const { options, flow, steps } = fixture();
+    options.quote.tradeType = tradeType;
+    await runQuote(options);
+    expect(flow).toEqual(["send", "receipt", "intent", "permit", "send", "receipt", "submit"]);
+    expect(
+      steps.filter((step) => step.startsWith("intent/") || step.startsWith("permit-1/")),
+    ).toEqual(["intent/waiting", "intent/complete", "permit-1/waiting", "permit-1/complete"]);
+  },
+);
+
+it("reuses a completed intent signature on retry after the permit prompt was declined", async () => {
+  const { options, flow } = fixture();
+  const wallet = options.provider.request;
+  let declined = false;
+  options.provider.request = async (args) => {
+    if (args.method === "eth_signTypedData_v4" && !declined) {
+      declined = true;
+      throw Object.assign(new Error("Declined"), { code: 4001 });
+    }
+    return wallet(args);
+  };
+  options.quote.allowances = options.quote.allowances.filter(
+    (a) => a.authorizationType === "permit",
+  );
+  await expect(runQuote(options)).rejects.toMatchObject({ code: 4001 });
+  await runQuote(options);
+  expect(flow).toEqual(["intent", "permit", "send", "receipt", "submit"]);
+});
+
+it.each(["account", "domain", "amount", "hash", "bytes", "missing", "duplicate"] as const)(
+  "rejects a mismatched %s before issuing any wallet prompts",
+  async (mismatch) => {
+    const { options, flow, fetcher } = fixture();
+    const list = options.quote.submitRequirements.requiredSignatures;
+    const [intent, permit] = list;
+    if (intent.kind !== "intent" || permit.kind !== "sourceApproval")
+      throw new Error("Invalid fixture");
+    if (mismatch === "account") permit.data.message.owner = spender;
+    if (mismatch === "domain") permit.data.domain.chainId = 10;
+    if (mismatch === "amount") permit.data.message.value = "4000868";
+    if (mismatch === "hash") intent.data.hash = spender;
+    if (mismatch === "bytes") intent.data.message = "0xcafe";
+    if (mismatch === "missing") list.pop();
+    if (mismatch === "duplicate") list.push(permit);
+    await expect(runQuote(options)).rejects.toThrow(/permission|signature/);
+    expect(flow).toEqual([]);
+    expect(options.provider.request).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
+
+it("signs a salt-bound token meta-transaction using its quoted nonce, owner and approval bytes", async () => {
+  const { options, flow } = fixture();
+  const permit = options.quote.submitRequirements.requiredSignatures[1];
+  if (permit.kind !== "sourceApproval") throw new Error("Invalid fixture");
+  delete permit.data.domain.chainId;
+  permit.data.domain.salt = toHex(1n, { size: 32 });
+  permit.data.primaryType = "MetaTransaction";
+  permit.data.types = {
+    MetaTransaction: [
+      { name: "nonce", type: "uint256" },
+      { name: "from", type: "address" },
+      { name: "functionSignature", type: "bytes" },
+    ],
+  };
+  permit.data.message = {
+    nonce: "35",
+    from: options.account,
+    functionSignature: encodeFunctionData({
+      abi: erc20Abi,
+      functionName: "approve",
+      args: [spender, 4000867n],
+    }),
+  };
+  await runQuote(options);
+  expect(flow).toEqual(["send", "receipt", "intent", "permit", "send", "receipt", "submit"]);
+});
+
+it("stops before any further prompt or submit if the reviewed quote expires inside the wallet", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { options, flow, fetcher } = fixture();
+    const wallet = options.provider.request;
+    options.provider.request = async (args) => {
+      const result = await wallet(args);
+      if (args.method === "personal_sign") vi.setSystemTime(Number(options.quote.expiry) * 1000);
+      return result;
+    };
+    await expect(runQuote(options)).rejects.toThrow(/expired/);
+    expect(flow).toEqual(["send", "receipt", "intent"]);
+    expect(fetcher).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
