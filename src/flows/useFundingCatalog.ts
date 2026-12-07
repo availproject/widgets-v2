@@ -6,7 +6,7 @@ import { canonicalToken, sameToken } from "./funding";
 import type { DepositFlowProps } from "./types";
 import { useFundingBalances } from "./useFundingBalances";
 import { useWalletBalance } from "./useWalletBalance";
-import { hasDestinationBalance, walletFundingCatalog } from "./wallet-catalog";
+import { hasDestinationBalance, walletFundingCatalog, withDestinationLogo } from "./wallet-catalog";
 
 export interface FundingCatalog {
   token: Token;
@@ -135,6 +135,12 @@ export function useFundingCatalog({ client, account, config, provider }: Deposit
     config.destinationToken?.logo,
     missingHolding,
   ]);
+  const displayedCatalog = useMemo(
+    () =>
+      catalog &&
+      withDestinationLogo(catalog, config.destinationToken?.logo, config.appearance?.appLogoURL),
+    [catalog, config.destinationToken?.logo, config.appearance?.appLogoURL],
+  );
   const error = !configured
     ? "This app must configure a destination token and network before deposits can begin."
     : !validAccount
@@ -145,7 +151,7 @@ export function useFundingCatalog({ client, account, config, provider }: Deposit
     if (!balanceData || balanceStatus.stale) refreshBalances();
   }, [current?.error, balanceData, balanceStatus.stale, refreshBalances]);
   return {
-    catalog,
+    catalog: displayedCatalog,
     error,
     loading: !catalog && !error,
     retry,

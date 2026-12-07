@@ -48,3 +48,18 @@ export function walletFundingCatalog(
 export function hasDestinationBalance(balances: Balance[], chainId: string, token: string) {
   return balances.some((asset) => asset.chainId === chainId && sameToken(asset.address, token));
 }
+
+// The legacy opportunity logo is the last fallback for the destination token only.
+export function withDestinationLogo(
+  catalog: FundingCatalog,
+  tokenLogo?: string,
+  appLogo?: string,
+): FundingCatalog {
+  if (catalog.token.logo?.trim()) return catalog;
+  const holding = catalog.balances.find(
+    (asset) =>
+      asset.chainId === catalog.token.chainId && sameToken(asset.address, catalog.token.address),
+  );
+  const logo = holding?.logo?.trim() || tokenLogo?.trim() || appLogo?.trim();
+  return logo ? { ...catalog, token: { ...catalog.token, logo } } : catalog;
+}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LocalDeposit } from "../src/execution/local-history";
 import { checkPendingReceipts } from "../src/execution/pending-receipts";
 import { readWalletAsset } from "../src/execution/wallet-asset";
-import { walletFundingCatalog } from "../src/flows/wallet-catalog";
+import { walletFundingCatalog, withDestinationLogo } from "../src/flows/wallet-catalog";
 
 const account = "0x0000000000000000000000000000000000000001";
 const token = "0x0000000000000000000000000000000000000002";
@@ -120,4 +120,24 @@ describe("deposit catalog during a middleware outage", () => {
       /decimals/,
     );
   });
+});
+
+it("uses opportunity artwork only as a fallback for the destination token", () => {
+  const catalog = walletFundingCatalog(
+    { chainId: 1, token, recipient: account },
+    { symbol: "USDC", decimals: 6, balance: 123n, nativeBalance: 0n },
+  );
+  const app = "https://host.example/venue.png";
+  const tokenLogo = "https://host.example/usdc.png";
+  const holding = "https://api.example/holding.png";
+  expect(withDestinationLogo(catalog, undefined, app).token.logo).toBe(app);
+  expect(catalog.balances[0].logo).toBeUndefined();
+  expect(withDestinationLogo(catalog, tokenLogo, app).token.logo).toBe(tokenLogo);
+  const withHolding = { ...catalog, balances: [{ ...catalog.balances[0], logo: holding }] };
+  expect(withDestinationLogo(withHolding, tokenLogo, app).token.logo).toBe(holding);
+  const authoritative = {
+    ...withHolding,
+    token: { ...catalog.token, logo: "https://api.example/asset.png" },
+  };
+  expect(withDestinationLogo(authoritative, tokenLogo, app)).toBe(authoritative);
 });
