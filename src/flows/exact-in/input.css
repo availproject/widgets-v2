@@ -1,3 +1,5 @@
+@import "../../ui/deposit-editor.css";
+
 .nx-panel.nx-input-screen {
   container-type: inline-size;
   display: flex;
@@ -12,26 +14,6 @@
   box-shadow: var(--card-shadow);
   border-radius: max(0px, calc(var(--nx-radius, 30px) - 6px));
   padding: 8px;
-}
-.nx-input-card .nx-header {
-  margin: 0;
-  padding: 12px;
-  gap: 8px;
-}
-.nx-input-card .nx-heading h2 {
-  font-size: 18px;
-  line-height: 22px;
-}
-.nx-input-card .nx-header .nx-icon {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  position: relative;
-}
-.nx-input-card .nx-header .nx-icon::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
 }
 .nx-input-balance-menu {
   position: relative;
@@ -60,28 +42,6 @@
   padding: 8px 10px;
   font-size: 13px;
   color: var(--muted);
-}
-.nx-spend-clock {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--fill);
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.nx-spend-clock[data-active="false"] {
-  opacity: 0.45;
-}
-.nx-spend-clock svg {
-  transform: rotate(-90deg);
-}
-.nx-spend-clock circle {
-  transition: stroke-dashoffset 250ms linear;
 }
 .nx-input-receive {
   display: flex;

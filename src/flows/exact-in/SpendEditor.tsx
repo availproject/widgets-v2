@@ -188,7 +188,7 @@ export function SpendEditor({
       >
         <style>{amountCss}</style>
         <style>{css}</style>
-        <div className="nx-input-card">
+        <div className="nx-input-card nx-editor-card">
           <ScreenHeader
             title={`Deposit ${catalog.token.symbol}`}
             onBack={onChooseFirst}
