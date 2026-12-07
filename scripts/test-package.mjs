@@ -14,6 +14,10 @@ try {
   );
   assert.equal(tarball.name, "@avail-project/widgets");
   assert.ok(tarball.files.some((file) => file.path.endsWith(".d.ts")));
+  assert.ok(
+    tarball.files.some((file) => file.path === "dist/funding-brands.webp"),
+    "Missing packaged funding artwork fallback",
+  );
   for (const file of tarball.files) {
     assert.doesNotMatch(file.path, /^(?:src|demo|tests|scripts|\.github)\//);
   }
