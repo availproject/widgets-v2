@@ -9,6 +9,8 @@ const spender = "0x3333333333333333333333333333333333333333";
 function fixture() {
   const account: Address = "0x1111111111111111111111111111111111111111";
   const token: Address = "0x2222222222222222222222222222222222222222";
+  const other: Address = "0x4444444444444444444444444444444444444444";
+  const nativeToken: Address = "0x0000000000000000000000000000000000000000";
   const txHash = `0x${"ab".repeat(32)}` as Hex;
   const signature = `0x${"bb".repeat(65)}` as Hex;
   const message = stringToHex(prefix + txHash);
@@ -48,30 +50,78 @@ function fixture() {
       throw new Error("Unexpected wallet method");
     }),
   };
+  const input = [
+    {
+      chainId: "EVM_1",
+      tokenAddress: other,
+      tokenSymbol: "OTHER",
+      amount: "1",
+      depositFee: "0",
+      totalRequired: "1",
+    },
+    {
+      chainId: "EVM_1",
+      tokenAddress: token,
+      tokenSymbol: "USDC",
+      amount: "4000418",
+      depositFee: "449",
+      totalRequired: "4000867",
+    },
+    {
+      chainId: "EVM_1",
+      tokenAddress: nativeToken,
+      tokenSymbol: "ETH",
+      amount: "3",
+      depositFee: "0",
+      totalRequired: "3",
+    },
+  ];
   const quote = {
     quoteId: txHash,
     rffHash: txHash,
-    input: [{ chainId: "EVM_1", tokenAddress: token, tokenSymbol: "USDC" }],
+    input,
     provider: "relay",
     expiry: String(Math.floor(Date.now() / 1000) + 600),
     isExecutable: true,
     executionWarnings: [],
     fees: { protocol: "1" },
     quoteSignature: "0xab",
-    rff: { nonce: "1" },
+    rff: {
+      nonce: "1",
+      parties: [{ universe: "EVM", address: account }],
+      sources: input.map((s) => ({
+        universe: "EVM",
+        chain_id: "0x01",
+        contract_address: `0x${s.tokenAddress.slice(2).padStart(64, "0")}`,
+        value: s.amount,
+        fee: s.depositFee,
+      })),
+    },
     allowances: [
       {
         chainId: 1,
         owner: account,
         deficit: "1",
         authorizationType: "approve",
-        approval: { to: token, value: "0", data: "0x0102" },
+        universe: "EVM",
+        tokenAddress: other,
+        spender,
+        current: "0",
+        required: "1",
+        approval: {
+          type: "erc20_approve",
+          to: other,
+          value: "0",
+          data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, 1n] }),
+        },
       },
       {
         chainId: 1,
         owner: account,
         spender,
         tokenAddress: token,
+        current: "0",
+        universe: "EVM",
         required: "4000867",
         deficit: "4000867",
         authorizationType: "permit",
@@ -187,9 +237,8 @@ it("reuses a completed intent signature on retry after the permit prompt was dec
     }
     return wallet(args);
   };
-  options.quote.allowances = options.quote.allowances.filter(
-    (a) => a.authorizationType === "permit",
-  );
+  options.quote.allowances[0].deficit = "0";
+  options.quote.allowances[0].current = options.quote.allowances[0].required;
   await expect(runQuote(options)).rejects.toMatchObject({ code: 4001 });
   await runQuote(options);
   expect(flow).toEqual(["intent", "permit", "send", "receipt", "submit"]);
@@ -260,4 +309,99 @@ it("stops before any further prompt or submit if the reviewed quote expires insi
   } finally {
     vi.useRealTimers();
   }
+});
+
+it.each([
+  "coordinated-overage",
+  "unrelated-token",
+  "foreign-chain",
+  "foreign-signer",
+  "rff-value",
+  "wrong-prefix",
+  "wrong-type",
+  "field-reordered",
+  "missing-field",
+  "extra-type",
+  "extra-domain",
+  "fake-salt",
+  "unbound-nonce",
+  "approve-target",
+  "approve-value",
+  "approve-calldata",
+  "native-source",
+  "native-value",
+] as const)("rejects %s before any wallet method", async (change) => {
+  const { options, fetcher } = fixture();
+  const quote = options.quote;
+  const [intent, permit] = quote.submitRequirements.requiredSignatures;
+  if (intent.kind !== "intent" || permit.kind !== "sourceApproval")
+    throw new Error("Invalid fixture");
+  const allowance = quote.allowances[1];
+  const approval = quote.allowances[0].approval;
+  if (!approval) throw new Error("Invalid fixture");
+  switch (change) {
+    case "coordinated-overage":
+      allowance.required = allowance.deficit = permit.data.message.value = "9000000";
+      break;
+    case "unrelated-token":
+      allowance.tokenAddress = permit.tokenAddress = permit.data.domain.verifyingContract = spender;
+      break;
+    case "foreign-chain":
+      allowance.chainId = permit.chainId = permit.data.domain.chainId = 10;
+      break;
+    case "foreign-signer":
+      quote.rff.parties[0].address = spender;
+      break;
+    case "rff-value":
+      quote.rff.sources[1].value = "4000000";
+      break;
+    case "wrong-prefix":
+      intent.data.messagePrefix = "Sign an unrelated message";
+      intent.data.message = stringToHex(intent.data.messagePrefix + quote.quoteId);
+      break;
+    case "wrong-type":
+      permit.data.types.Permit[2].type = "bytes32";
+      break;
+    case "field-reordered":
+      permit.data.types.Permit.reverse();
+      break;
+    case "missing-field":
+      permit.data.types.Permit.pop();
+      break;
+    case "extra-type":
+      permit.data.types.EIP712Domain = [];
+      break;
+    case "extra-domain":
+      Object.assign(permit.data.domain, { extensions: [1] });
+      break;
+    case "fake-salt":
+      delete permit.data.domain.chainId;
+      permit.data.domain.salt = toHex(1n, { size: 32 });
+      break;
+    case "unbound-nonce":
+      permit.data.message.nonce = "-1";
+      break;
+    case "approve-target":
+      approval.to = spender;
+      break;
+    case "approve-value":
+      Object.assign(approval, { value: "1" });
+      break;
+    case "approve-calldata":
+      approval.data = encodeFunctionData({
+        abi: erc20Abi,
+        functionName: "approve",
+        args: [spender, 2n],
+      });
+      break;
+    case "native-source":
+      quote.nativeTransactions[0].sourceIndex = 0;
+      break;
+    case "native-value":
+      quote.nativeTransactions[0].value = "4";
+      break;
+  }
+  await expect(runQuote(options)).rejects.toThrow(/permission|signature/);
+  expect(options.provider.request).not.toHaveBeenCalled();
+  expect(fetcher).not.toHaveBeenCalled();
 });

@@ -45,9 +45,9 @@ async function executeQuote(options: RunOptions) {
   });
   assertLive(quote);
   for (const [i, item] of quote.allowances.entries()) {
-    if (BigInt(item.deficit) === 0n || item.authorizationType === "permit") continue;
-    if (!item.approval || item.owner.toLowerCase() !== options.account.toLowerCase())
-      throw new Error("The quote does not include a matching token approval.");
+    // The plan has already checked each transaction against the reviewed source.
+    if (item.authorizationType !== "approve" || BigInt(item.deficit) === 0n || !item.approval)
+      continue;
     assertLive(quote);
     await sendConfirmed(
       options,
