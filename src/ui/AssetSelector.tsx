@@ -42,7 +42,7 @@ export interface TokenSelectorProps extends SelectorControls {
   emptyLabel?: string;
 }
 
-function TokenContent({ token }: { token: TokenOption }) {
+export function TokenContent({ token }: { token: TokenOption }) {
   return (
     <>
       <span className="nx-selector-pair">

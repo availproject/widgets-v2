@@ -14,10 +14,12 @@ import {
 
 export interface Checkpoint {
   operation: string;
+  receiptGas?: Record<string, string | null>;
   transactions: Record<string, { state: "prompt" } | { state: "sent" | "confirmed"; hash: Hex }>;
 }
 export interface RecoveryOptions {
   checkpoint?: Checkpoint;
+  collectReceiptGas?: boolean;
   saveCheckpoint?: (snapshot: Checkpoint) => void;
   onStep?: StepListener;
 }
@@ -46,16 +48,43 @@ export function createRecoveryStore(operation: string) {
     clear: () => localStorage.removeItem(key),
   };
 }
+// Use only the fields of the mined receipt that identifies this wallet transaction.
+function executionGas(hash: Hex, receipt: object): string | null {
+  if (
+    !("transactionHash" in receipt) ||
+    String(receipt.transactionHash).toLowerCase() !== hash.toLowerCase()
+  )
+    return null;
+  const quantity = (value: unknown) =>
+    typeof value === "string" && /^0x(?:0|[1-9a-f][a-f0-9]{0,63})$/i.test(value);
+  const used = "gasUsed" in receipt ? receipt.gasUsed : undefined;
+  const price = "effectiveGasPrice" in receipt ? receipt.effectiveGasPrice : undefined;
+  if (!quantity(used) || !quantity(price) || used === "0x0") return null;
+  return String(BigInt(String(used)) * BigInt(String(price)));
+}
+
 export function journal(operation: string, options: RecoveryOptions) {
   if (options.checkpoint && options.checkpoint.operation !== operation) {
     throw new Error("The saved deposit belongs to a different operation.");
   }
   let snapshot: Checkpoint = options.checkpoint ?? { operation, transactions: {} };
-  const set = (key: string, value?: Checkpoint["transactions"][string]) => {
+  const set = (
+    key: string,
+    value?: Checkpoint["transactions"][string],
+    mined?: { hash: Hex; receipt: object },
+  ) => {
     const transactions = { ...snapshot.transactions };
     if (value) transactions[key] = value;
     else delete transactions[key];
-    snapshot = { operation, transactions };
+    snapshot = { ...snapshot, transactions };
+    if (options.collectReceiptGas && mined) {
+      const hash = mined.hash.toLowerCase();
+      const paid = executionGas(mined.hash, mined.receipt);
+      snapshot.receiptGas = {
+        ...snapshot.receiptGas,
+        [hash]: paid ?? snapshot.receiptGas?.[hash] ?? null,
+      };
+    }
     options.saveCheckpoint?.(snapshot);
   };
   return { get: (key: string) => snapshot.transactions[key], set };
@@ -83,7 +112,7 @@ export async function sendConfirmed(
   const chainId = String(chain);
   let hash = previous?.hash;
   if (!hash) {
-    onStep?.({ ...step, chainId, state: "waiting" });
+    onStep?.({ ...step, id: key, chainId, state: "waiting" });
     await verifyWallet(ctx, chain);
     ledger.set(key, { state: "prompt" });
     try {
@@ -101,7 +130,7 @@ export async function sendConfirmed(
     }
     ledger.set(key, { state: "sent", hash });
   }
-  onStep?.({ ...step, chainId, hash, state: "confirming" });
+  onStep?.({ ...step, id: key, chainId, hash, state: "confirming" });
   for (;;) {
     await verifyWallet(ctx, chain);
     const receipt = await ctx.provider.request({
@@ -122,7 +151,7 @@ export async function sendConfirmed(
       if (receipt.status === "0x0") {
         // A mined revert spent gas but did not transfer funds. A user-initiated retry
         // must be allowed to produce a new transaction instead of replaying this receipt.
-        ledger.set(key);
+        ledger.set(key, undefined, { hash, receipt });
         throw new RevertedTransaction(
           "The transaction reverted. Check the transaction in your wallet before trying again.",
         );
@@ -131,8 +160,8 @@ export async function sendConfirmed(
         throw new Error(
           "The wallet returned an unknown transaction status. Check the original transaction before trying again.",
         );
-      ledger.set(key, { state: "confirmed", hash });
-      onStep?.({ ...step, chainId, hash, state: "complete" });
+      ledger.set(key, { state: "confirmed", hash }, { hash, receipt });
+      onStep?.({ ...step, id: key, chainId, hash, state: "complete" });
       return hash;
     }
     await delay(2000, ctx.signal);

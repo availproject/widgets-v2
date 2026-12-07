@@ -1,0 +1,63 @@
+.nx-destination.nx-terminal-amount {
+  gap: 5px;
+  padding: 12px 8px;
+  border: 0;
+  line-height: 1.25;
+}
+.nx-terminal-amount > p,
+.nx-result-panel .nx-outcome .nx-terminal-amount > p {
+  font: 400 14px / 18px var(--nx-body-font);
+  color: var(--muted);
+  padding: 0;
+}
+.nx-terminal-value {
+  font: 400 46px / 1.04 var(--nx-title-font);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.nx-terminal-value b {
+  color: var(--muted);
+  font: 500 16px / 20px var(--nx-body-font);
+  margin-inline-start: 6px;
+}
+.nx-terminal-amount small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.nx-terminal-amount small .nx-asset-logo {
+  height: 12px;
+  width: 12px;
+  flex: 0 0 12px;
+  border-radius: 50%;
+  font-size: 8px;
+}
+.nx-terminal-amount small:has(.nx-asset-logo) {
+  font-size: 11px;
+}
+.nx-reference {
+  border-block-start: 1px solid var(--line);
+  font-size: 14px;
+  padding: 13px 0;
+  color: var(--muted);
+}
+.nx-reference summary,
+.nx-reference:has(> a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.nx-reference summary span {
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+.nx-reference dd {
+  color: var(--ink);
+  padding-top: 8px;
+  user-select: all;
+}

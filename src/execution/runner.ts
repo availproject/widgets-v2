@@ -43,12 +43,13 @@ async function signRequirements(options: RunOptions) {
   const signatures: Signature[] = [];
   const intent = quote.submitRequirements.requiredSignatures.find((item) => item.kind === "intent");
   if (!intent) throw new Error("The quote is missing its intent signature request.");
-  for (const item of quote.submitRequirements.requiredSignatures) {
+  for (const [i, item] of quote.submitRequirements.requiredSignatures.entries()) {
     if (item.kind !== "sourceApproval") continue;
     await selectChain(options, item.chainId);
     assertLive(quote);
     const step = {
       kind: "permit",
+      id: `permit-${i}`,
       label: "Sign permission for this source token",
       chainId: String(item.chainId),
     } as const;

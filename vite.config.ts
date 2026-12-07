@@ -5,6 +5,9 @@ export default defineConfig({
   build: {
     target: "es2022",
     lib: { entry: "src/index.ts", formats: ["es"], fileName: "index" },
-    rollupOptions: { external: (id) => /^(react|react-dom|loglevel)(\/|$)/.test(id) },
+    rolldownOptions: {
+      output: { minify: { codegen: true } },
+      external: (id) => /^(react|react-dom|loglevel)(\/|$)/.test(id),
+    },
   },
 });

@@ -1,113 +1,274 @@
+import type { ReactNode } from "react";
 import { formatUnits } from "viem";
-import type { Quote } from "../api/client";
-import type { DirectOptions } from "../execution/direct";
 import { AssetLogo } from "../ui/AssetLogo";
-import { sameToken } from "./funding";
+import { formatUsd } from "./portfolio-usd";
 import { reviewedContract } from "./quote";
 import styles from "./review.css?inline";
-import type { FundingCatalog } from "./useFundingCatalog";
+import type { ReviewData, ReviewValues } from "./review-values";
 
+function money(value?: string | number, unit = false) {
+  if (value == null || value === "" || !Number.isFinite(Number(value))) return undefined;
+  const amount = Number(value);
+  if (unit) return `${compactAmount(amount)} USD`;
+  return formatUsd(amount);
+}
+const dollars = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+function compactAmount(amount: number) {
+  return amount > 0 && amount < 0.01 ? "<0.01" : dollars.format(amount);
+}
+function Row({
+  title,
+  sub,
+  value,
+  amount,
+  children,
+  detailsLabel,
+}: {
+  title: string;
+  sub?: string;
+  value?: string;
+  amount?: string;
+  children?: ReactNode;
+  detailsLabel?: string;
+}) {
+  const row = (
+    <>
+      <span>
+        {title}
+        {sub && <small>{sub}</small>}
+      </span>
+      <span>
+        {value}
+        {amount && <small>{amount}</small>}
+        {children && (
+          <small className="nx-detail-label">
+            {detailsLabel ?? (
+              <>
+                <span className="nx-show-detail">View Details</span>
+                <span className="nx-hide-detail">Hide Details</span>
+              </>
+            )}
+            <i aria-hidden="true" />
+          </small>
+        )}
+      </span>
+    </>
+  );
+  return children ? (
+    <details className="nx-review-disclosure">
+      <summary className="nx-review-row">{row}</summary>
+      <div className="nx-review-extra">{children}</div>
+    </details>
+  ) : (
+    <div className="nx-review-row">{row}</div>
+  );
+}
+export function SpendDisclosure({ values }: { values: ReviewValues }) {
+  return (
+    <details className="nx-progress-spend">
+      <summary aria-label="View source tokens breakdown">
+        You Spend
+        <strong>
+          {values.sourceUsd?.replace(/\.00$/, "") ?? values.sources.map((s) => s.symbol).join(", ")}
+        </strong>
+        <span>
+          {values.sources.slice(0, 3).map((s) => (
+            <AssetLogo key={s.key} label={s.symbol} url={s.logo} />
+          ))}{" "}
+          ⌄
+        </span>
+      </summary>
+      <div className="nx-review-extra">
+        <SourceRows values={values} />
+      </div>
+    </details>
+  );
+}
+function SourceRows({ values }: { values: ReviewValues }) {
+  return values.sources.map((s) => (
+    <div className="nx-review-source" key={s.key}>
+      <AssetLogo label={s.symbol} url={s.logo} />
+      <span>
+        {s.symbol}
+        <small>{s.chain}</small>
+      </span>
+      <b>
+        {s.amount} {s.symbol}
+      </b>
+    </div>
+  ));
+}
 export function ReviewDetails({
+  values,
   quote,
   direct,
   catalog,
-}: {
-  quote?: Quote;
-  direct?: DirectOptions;
-  catalog?: FundingCatalog;
+  directFee,
+  receipt = false,
+  success = false,
+  classic = false,
+  reference,
+  appName,
+}: ReviewData & {
+  values: ReviewValues;
+  directFee?: string;
+  receipt?: boolean;
+  success?: boolean;
+  classic?: boolean;
+  reference?: ReactNode;
+  appName?: string;
 }) {
-  const format = (raw: string | bigint, chain: string, token: string) => {
-    const asset =
-      catalog &&
-      [catalog.token, ...catalog.balances].find(
-        (a) => a.chainId === chain && sameToken(a.address, token),
-      );
-    return asset
-      ? `${formatUnits(BigInt(raw), asset.decimals)} ${asset.symbol}`
-      : `${raw} base units`;
-  };
-  if (direct)
-    return (
-      <div className="nx-review">
-        <style>{styles}</style>
-        <dl>
-          <dt>You deposit</dt>
-          <dd>{format(direct.amount, `EVM_${direct.chainId}`, direct.token)}</dd>
-          <dt>Recipient</dt>
-          <dd>{direct.recipient}</dd>
-          <dt>Network</dt>
-          <dd>
-            {catalog?.chains.find((c) => c.chainId === `EVM_${direct.chainId}`)?.name ??
-              direct.chainId}
-          </dd>
-        </dl>
-      </div>
-    );
-  if (!quote) return null;
-  const target = reviewedContract(quote);
-  const destinationChain = catalog?.chains.find((chain) => chain.chainId === quote.output.chainId);
-  const recipient = `0x${quote.rff.recipient_address.slice(-40)}`;
-  const output = (raw: string) => format(raw, quote.output.chainId, quote.output.tokenAddress);
+  const { output, sources, sourceUsd, fees } = values;
+  if (!output) return null;
+  const first = sources[0];
+  const single = sources.length === 1 && first;
+  const sourceLabel = single
+    ? `${first.symbol} on ${first.chain}`
+    : [...new Set(sources.map((s) => s.symbol))].join(", ");
+  const priced = sources.length > 0 && sources.every((s) => s.value !== undefined);
+  const usd = priced
+    ? sources.reduce((total, source) => total + (source.value ?? 0), 0)
+    : undefined;
+  const aggregate = classic || !single;
+  const sourceCount = `${sources.length} asset${single ? "" : "s"}`;
+  const tokenCount = `${sources.length} token${single ? "" : "s"}`;
+  const place = appName?.trim() || output.chain;
+  const swapCost = direct ? 0 : quote?.fees?.swapCostUsd;
+  const target = quote && reviewedContract(quote);
+  const destination = `${output.amount} ${output.symbol}`;
   return (
-    <div className="nx-review">
+    <div className="nx-review" data-receipt={receipt || undefined}>
       <style>{styles}</style>
-      <h3>Pay with</h3>
-      <ul>
-        {quote.input.map((s) => {
-          const chain = catalog?.chains.find((c) => c.chainId === s.chainId);
-          const token = catalog?.balances.find(
-            (a) => a.chainId === s.chainId && sameToken(a.address, s.tokenAddress),
-          );
-          return (
-            <li key={s.chainId + s.tokenAddress}>
-              <AssetLogo label={s.tokenSymbol} url={token?.logo} />
-              <span>
-                <strong>{s.tokenSymbol}</strong>
-                <small>{chain?.name ?? s.chainId}</small>
-              </span>
-              <b>{format(s.totalRequired, s.chainId, s.tokenAddress)}</b>
-            </li>
-          );
-        })}
-      </ul>
-      <details>
-        <summary>Route details</summary>
-        <dl>
-          <dt>Destination network</dt>
-          <dd>{destinationChain?.name ?? quote.output.chainId}</dd>
-          <dt>Recipient</dt>
-          <dd>{recipient}</dd>
-          <dt>Route provider</dt>
-          <dd>{quote.provider}</dd>
-          {target && (
-            <>
-              <dt>Deposit contract</dt>
-              <dd>{target.contract}</dd>
-              <dt>Beneficiary</dt>
-              <dd>{target.beneficiary}</dd>
-            </>
-          )}
-          <dt>Expected output</dt>
-          <dd>{output(quote.output.amount)}</dd>
-          <dt>Guaranteed minimum</dt>
-          <dd>{output(quote.minAmountOut)}</dd>
-          <dt>Fulfillment fee</dt>
-          <dd>{output(quote.fees.fulfillment)}</dd>
-          <dt>Source deposit fees</dt>
-          <dd>${quote.fees.depositUsd}</dd>
-        </dl>
-      </details>
-      {quote.input.length > 4 && (
-        <p role="status">
-          This deposit uses more than four sources. Allow time for each wallet request before the
-          quote expires.
-        </p>
+      {!receipt && (
+        <div className="nx-review-ends">
+          <div>
+            <b>
+              {aggregate ? (usd !== undefined ? compactAmount(usd) : "—") : first.amount}
+              <small>{aggregate ? "USD" : first.symbol}</small>
+            </b>
+            <small>{aggregate ? sourceCount : `on ${first.chain}`}</small>
+          </div>
+          <i aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </i>
+          <div>
+            <b>
+              {output.amount}
+              <small>{output.symbol}</small>
+            </b>
+            <small>on {place}</small>
+          </div>
+        </div>
       )}
-      {quote.executionWarnings.map((w) => (
-        <p key={w.code} role="alert">
-          {w.message}
-        </p>
-      ))}
+      <Row
+        title={receipt ? (success && direct ? "You Deposited" : "Reviewed spend") : "Paying With"}
+        sub={receipt ? undefined : sourceLabel}
+        value={
+          (receipt ? sourceUsd : money(usd, true)) ??
+          (single ? `${first.amount} ${first.symbol}` : "Unavailable")
+        }
+        amount={!receipt && single && sourceUsd ? `${first.amount} ${first.symbol}` : undefined}
+        detailsLabel={receipt ? tokenCount : undefined}
+      >
+        {(receipt || !single) && <SourceRows values={values} />}
+      </Row>
+      {receipt && reference}
+      {!receipt && (
+        <Row
+          title="You Deposit"
+          sub={`${output.symbol} on ${place}`}
+          value={money(output.value, true) ?? destination}
+          amount={output.value !== undefined ? destination : undefined}
+        />
+      )}
+      <Row
+        title={receipt ? (direct ? "Execution gas" : "Quoted Fees") : "Total Fees"}
+        sub={receipt ? undefined : "Network & protocol"}
+        value={fees ?? (direct && !receipt ? "Wallet estimate" : (directFee ?? "Unavailable"))}
+      >
+        {!receipt &&
+          (quote ? (
+            <dl>
+              {[
+                ["Execution Gas Fee", quote.fees?.depositUsd],
+                ["Protocol Fee", quote.fees?.protocolUsd],
+                ["Solver Fee", quote.fees?.solverUsd],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{money(value) ?? "Unavailable"}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p>Your wallet shows the network fee before you confirm.</p>
+          ))}
+      </Row>
+      {!receipt && (
+        <Row
+          title="Price Impact"
+          sub={`${output.symbol} · estimated`}
+          value={money(swapCost, true) ?? "Unavailable"}
+        >
+          <dl>
+            <div>
+              <dt>Swap impact</dt>
+              <dd>{direct ? "No swap" : (money(swapCost) ?? "Unavailable")}</dd>
+            </div>
+            {quote && (
+              <div>
+                <dt>Minimum received</dt>
+                <dd>
+                  {catalog
+                    ? formatUnits(BigInt(quote.minAmountOut), catalog.token.decimals)
+                    : quote.minAmountOut}{" "}
+                  {output.symbol}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </Row>
+      )}
+      {!receipt && quote && classic && (
+        <Row
+          title="Swap Buffer"
+          sub="The quote does not specify a refund buffer"
+          value="Unavailable"
+        />
+      )}
+      {!receipt && (
+        <details className="nx-review-route">
+          <summary>Route details</summary>
+          <dl className="nx-review-extra">
+            <div>
+              <dt>Route</dt>
+              <dd>{quote?.provider ?? "Direct deposit"}</dd>
+            </div>
+            <div>
+              <dt>Recipient</dt>
+              <dd>
+                {direct?.recipient ?? (quote && `0x${quote.rff.recipient_address.slice(-40)}`)}
+              </dd>
+            </div>
+            {target && (
+              <>
+                <div>
+                  <dt>Deposit contract</dt>
+                  <dd>{target.contract}</dd>
+                </div>
+                <div>
+                  <dt>Beneficiary</dt>
+                  <dd>{target.beneficiary}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+        </details>
+      )}
     </div>
   );
 }

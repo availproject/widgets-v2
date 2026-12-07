@@ -1,63 +1,381 @@
-.nx-review {
-  padding-block: 8px;
+.nx-review-page .nx-spend-clock svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
 }
-.nx-review h3 {
-  font: 400 16px / 20px var(--nx-body-font, system-ui);
-  padding: 12px;
+.nx-result-panel .nx-header h2 {
+  flex: 1;
 }
-.nx-review ul,
-.nx-review details,
-.nx-review > dl {
-  border-radius: 16px;
-  box-shadow: 0 0 2px 1px var(--line);
-  background: var(--card);
+.nx-panel.nx-review-page,
+.nx-panel.nx-progress-panel:has(.nx-destination),
+.nx-panel.nx-result-panel:has(.nx-review) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.nx-review-page .nx-header,
+.nx-output-host .nx-progress-panel .nx-header {
+  padding: 0 2px;
   margin: 0 0 12px;
+  border: 0;
+  min-height: 28px;
 }
-.nx-review li {
-  list-style: none;
+.nx-review-page .nx-header h2 {
+  font: 500 17px / 24px var(--nx-body-font);
+}
+.nx-review-page .nx-header .nx-icon {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.nx-review-page .nx-header .nx-icon:first-child {
+  position: relative;
+  border: 0;
+  background: transparent;
+}
+.nx-review-page .nx-header .nx-icon:first-child svg {
+  display: none;
+}
+.nx-review-page .nx-header .nx-icon:first-child::before,
+.nx-review-page .nx-header .nx-icon:first-child::after {
+  content: "";
+  position: absolute;
+}
+.nx-review-page .nx-header .nx-icon:first-child::before {
+  width: 8px;
+  height: 8px;
+  left: 7px;
+  transform: rotate(45deg);
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+}
+.nx-review-page .nx-header .nx-icon:first-child::after {
+  left: 7px;
+  width: 14px;
+  border-top: 1.5px solid currentColor;
+}
+.nx-review {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+.nx-review-ends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 16px 14px;
+  background: linear-gradient(
+    to bottom,
+    var(--card),
+    color-mix(in srgb, var(--accent) 7%, var(--card))
+  );
+  min-height: 79px;
+  gap: 8px;
+}
+.nx-review-ends b {
+  font-size: 18px;
+  font-weight: 600;
+}
+.nx-review-ends small {
+  color: var(--muted);
+  font-size: 10px;
+  display: block;
+}
+.nx-review-ends > :where(div) > small {
+  margin-top: 5px;
+  font-size: 9px;
+}
+.nx-review-ends :where(b) small {
+  display: inline;
+  margin-inline-start: 4px;
+}
+.nx-review-ends i {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 5px;
 }
-.nx-review li + li {
-  border-block-start: 1px solid var(--line);
-}
-.nx-review li span:not(.nx-asset-logo) {
-  min-width: 0;
-}
-.nx-review .nx-asset-logo {
-  flex: none;
+.nx-review-ends i span {
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.24;
 }
-.nx-review li b {
-  margin-inline-start: auto;
+.nx-review-ends i span:nth-child(3) {
+  opacity: 1;
+}
+.nx-review-ends > :last-child,
+.nx-review-row > span:nth-child(2),
+.nx-review dd {
   text-align: end;
+}
+.nx-review-row,
+.nx-review-source,
+.nx-review dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nx-review-row {
+  padding: 14px 16px;
+  line-height: 18px;
+  border-block-start: 1px solid var(--line);
+  font-size: 14px;
   font-weight: 500;
 }
-.nx-review li small {
+.nx-review-row small,
+.nx-review-source small {
   display: block;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.nx-review-row small:not(:empty) {
+  margin-block-start: 4px;
+}
+.nx-review summary {
+  cursor: pointer;
+  list-style: none;
+}
+.nx-review summary:focus-visible {
+  outline-offset: -2px;
+}
+.nx-review summary::-webkit-details-marker {
+  display: none;
+}
+.nx-review summary > span:nth-child(2) {
+  margin-inline-start: auto;
+}
+.nx-review .nx-detail-label {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+  color: var(--accent);
+  line-height: 15px;
+}
+.nx-detail-label i,
+.nx-review-route summary::after {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+.nx-review-route summary::after {
+  content: "";
+}
+.nx-review details[open] > summary .nx-detail-label i,
+.nx-review-route[open] summary::after {
+  transform: rotate(225deg) translateY(-1px);
+}
+.nx-review-disclosure .nx-hide-detail,
+.nx-review-disclosure[open] > summary .nx-show-detail {
+  display: none;
+}
+.nx-review-disclosure[open] > summary .nx-hide-detail {
+  display: inline;
+}
+.nx-review-route {
+  border-top: 1px solid var(--line);
+}
+.nx-review-route summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 16px;
+  min-height: 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.nx-review-extra {
+  padding: 12px 14px;
+  border-block-start: 1px solid var(--line);
+  background: var(--band);
+  font-size: 12px;
+}
+.nx-review-source {
+  padding-block: 5px;
+  justify-content: start;
+}
+.nx-review-source .nx-asset-logo {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.nx-review-source b {
+  margin-inline-start: auto;
+  font-weight: 500;
 }
 .nx-review dl {
-  display: grid;
-  grid-template-columns: minmax(90px, 0.8fr) minmax(0, 1.2fr);
-  gap: 8px 12px;
-  padding: 12px;
   margin: 0;
-  font-size: 14px;
+}
+.nx-review dl > div + div {
+  margin-block-start: 8px;
 }
 .nx-review dt {
   color: var(--muted);
+  flex-shrink: 0;
 }
 .nx-review dd {
   margin: 0;
-  text-align: end;
   overflow-wrap: anywhere;
 }
-.nx-review summary {
-  padding: 12px;
-  font-weight: 500;
+.nx-review-page > .nx-primary {
+  margin-top: 10px;
+  border-radius: 10px;
+  min-height: 42px;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nx-review-page > .nx-primary:enabled {
+    animation: nx-review-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes nx-review-pulse {
+    58% {
+      transform: scale(1.009);
+      box-shadow: 0 4px 12px var(--accent-tint);
+    }
+  }
+}
+.nx-review[data-receipt] {
+  border: 0;
+  border-radius: 24px;
+  padding: 4px 20px;
+}
+.nx-review[data-receipt] .nx-review-row {
+  padding: 14px 0;
+}
+.nx-review[data-receipt] > style + details .nx-review-row {
+  border: 0;
+}
+.nx-review[data-receipt] .nx-review-row > span:first-child {
+  color: var(--muted);
+  font-weight: 400;
+}
+.nx-progress-card,
+.nx-progress-steps,
+.nx-result-panel:has(.nx-review) .nx-outcome {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+}
+.nx-progress-card {
+  padding: 8px 8px 24px;
+}
+.nx-progress-card .nx-destination,
+.nx-outcome .nx-destination {
+  width: 100%;
+  border: 0;
+}
+.nx-progress-card .nx-progress-art {
+  margin-top: 8px;
+  padding: 12px 16px;
+  height: 191px;
+}
+.nx-progress-spend {
+  position: relative;
+  text-align: center;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-progress-spend summary {
+  display: grid;
+  justify-items: center;
   cursor: pointer;
+  list-style: none;
+}
+.nx-progress-spend strong {
+  font: 300 36px / 42px var(--nx-body-font);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.nx-progress-spend summary > span {
+  display: flex;
+  align-items: center;
+}
+.nx-progress-spend summary .nx-asset-logo {
+  border: 2px solid var(--card);
+  border-radius: 100%;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: -5px;
+}
+.nx-progress-spend .nx-review-extra {
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 6px;
+}
+.nx-progress-steps {
+  position: relative;
+  margin-top: 8px;
+  padding: 12px 8px;
+}
+.nx-progress-steps .nx-progress {
+  padding: 0 12px;
+}
+.nx-progress-steps .nx-step-toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  text-align: end;
+  align-items: start;
+  padding: 14px 18px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  z-index: 1;
+}
+.nx-progress-steps .nx-link {
+  position: relative;
+  z-index: 2;
+}
+.nx-result-panel:has(.nx-review) .nx-outcome {
+  padding: 0 8px 12px;
+  gap: 0;
+}
+.nx-result-panel:has(.nx-review) .nx-outcome h2 {
+  padding: 14px 12px 12px;
+}
+.nx-result-panel:has(.nx-review) .nx-actions {
+  margin: 8px 0 0;
+}
+.nx-result-panel .nx-review {
+  margin-top: 8px;
+}
+.nx-result-panel .nx-details dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.nx-result-panel .nx-outcome .nx-destination p {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.nx-review-page .nx-spend-clock {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  position: relative;
+  font-size: 0;
+  color: var(--accent-text);
+}
+
+.nx-output-host :is(.nx-result-panel, .nx-progress-panel) > .nx-header {
+  padding: 0 0 10px;
+  border: 0;
+  margin: 0;
+  min-height: 44px;
+}
+.nx-output-host :is(.nx-result-panel, .nx-progress-panel) > .nx-header h2 {
+  font: 500 16px / 22px var(--nx-body-font);
 }

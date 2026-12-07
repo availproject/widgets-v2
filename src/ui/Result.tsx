@@ -11,6 +11,9 @@ export interface ResultProps {
   message: string;
   summary?: ReactNode;
   cashArtwork?: boolean;
+  breakdown?: ReactNode;
+  classic?: boolean;
+  action?: ReactNode;
   details?: readonly { label: string; value: string }[];
   links?: readonly ExplorerLink[];
   transactionHash?: Hex;
@@ -31,6 +34,9 @@ export function Result({
   message,
   summary,
   cashArtwork,
+  breakdown,
+  classic,
+  action,
   details = [],
   links = [],
   transactionHash,
@@ -42,6 +48,12 @@ export function Result({
   return (
     <section className="nx-panel nx-result-panel">
       <style>{styles}</style>
+      {classic && (
+        <header className="nx-header">
+          <h2>{title ?? display.title}</h2>
+          {action}
+        </header>
+      )}
       <div
         className="nx-outcome"
         data-outcome={status}
@@ -52,12 +64,16 @@ export function Result({
           <ProgressArtwork />
         ) : (
           <span className="nx-result-mark">
-            <Icon name={display.icon} size={status === "failure" ? 22 : 28} />
+            <Icon
+              name={breakdown && status === "failure" ? "close" : display.icon}
+              size={status === "failure" ? 22 : 28}
+            />
           </span>
         )}
         {summary}
-        <p>{message}</p>
+        <p className={breakdown && status === "success" ? "nx-sr" : undefined}>{message}</p>
       </div>
+      {breakdown}
       {details.length > 0 && (
         <dl className="nx-details">
           {details.map((detail) => (

@@ -16,6 +16,7 @@ export interface Transaction {
   gas?: bigint;
 }
 export interface ExecutionStep {
+  id?: string;
   kind: "approval" | "permit" | "intent" | "native" | "deposit" | "submit";
   label: string;
   state: "waiting" | "confirming" | "complete";
