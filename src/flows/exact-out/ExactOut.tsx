@@ -1,12 +1,12 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
-import { HistoryButton } from "../../ui/Screen";
+import { QuoteClock } from "../../ui/QuoteClock";
+import { HistoryButton, Icon, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId, parseTokenAmount } from "../funding";
 import { dollarEstimate } from "../spend-value";
 import type { DepositFlowProps } from "../types";
 import { type FundingCatalog, useFundingCatalog } from "../useFundingCatalog";
-import backdrop from "./card-bg.png?url&no-inline";
 import { hasDirectCandidate } from "./directFunding";
 import { ExactOutAmount } from "./ExactOutAmount";
 import styles from "./exact-out.css?inline";
@@ -125,43 +125,47 @@ function AmountForm({
   }
   const symbol = catalog?.token.symbol ?? props.config.destinationToken?.symbol;
   return (
-    <>
-      <section className="nx-output-screen" inert={Boolean(catalog && picker)}>
-        <header className="nx-header nx-output-head">
-          <button type="button" className="nx-output-back" aria-label="Go back" onClick={onBack}>
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="m12 5-7 7 7 7M5 12h15" />
-            </svg>
-          </button>
-          <h2>
-            {props.config.title ??
+    <div className="nx-funding-sheet-host nx-output-host">
+      <style>{styles}</style>
+      <form
+        className="nx-output-screen"
+        inert={Boolean(catalog && picker)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!catalog) return;
+          setRequote(false);
+          setReview(true);
+          if (!quote?.isExecutable || Number(quote.expiry) * 1000 <= Date.now()) void request();
+        }}
+      >
+        <div className="nx-panel nx-output-card nx-editor-card">
+          <ScreenHeader
+            title={
+              props.config.title ??
               (props.config.appearance?.appName
                 ? `Deposit on ${props.config.appearance.appName}`
                 : symbol
                   ? `Deposit ${symbol}`
-                  : "Deposit")}
-          </h2>
-          <HistoryButton onClick={props.onHistory} />
-        </header>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!catalog) return;
-            setRequote(false);
-            setReview(true);
-            if (!quote?.isExecutable || Number(quote.expiry) * 1000 <= Date.now()) void request();
-          }}
-        >
+                  : "Deposit")
+            }
+            onBack={onBack}
+            action={
+              <>
+                <HistoryButton onClick={props.onHistory} />
+                <QuoteClock key={quote?.quoteId} expiry={quote?.expiry} />
+                {props.onClose && (
+                  <button
+                    type="button"
+                    className="nx-icon"
+                    aria-label="Close"
+                    onClick={props.onClose}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                )}
+              </>
+            }
+          />
           <ExactOutAmount
             catalog={catalog}
             quote={quote}
@@ -191,9 +195,9 @@ function AmountForm({
               }}
             />
           ) : (
-            <section className="nx-output-card nx-output-sources" aria-label="Funding assets">
+            <section className="nx-output-sources" aria-label="Funding assets">
               <div className="nx-output-line">
-                <h3 className="nx-output-eyebrow">Pay with</h3>
+                <h3 className="nx-output-heading">Pay with</h3>
                 {catalogError && (
                   <button type="button" className="nx-output-edit" onClick={refresh}>
                     Try again
@@ -205,44 +209,43 @@ function AmountForm({
               </p>
             </section>
           )}
-          {catalog && freshness}
-          <div className="nx-actions">
-            {offerRoute && (
-              <button type="button" className="nx-secondary" onClick={() => void request(true)}>
-                Check an intent route instead
-              </button>
-            )}
-            <button
-              className="nx-primary"
-              data-blocked={quote?.isExecutable === false}
-              type="submit"
-              disabled={
-                !catalog ||
-                !Number(text) ||
-                busy ||
-                awaitingRoute ||
-                manual?.length === 0 ||
-                Boolean(quote && !quote.isExecutable)
-              }
-            >
-              {(busy || awaitingRoute) && <span className="nx-output-spinner" aria-hidden="true" />}
-              {!Number(text)
-                ? "Enter amount"
-                : !catalog
-                  ? catalogError
-                    ? "Funding unavailable"
-                    : "Loading funding assets…"
-                  : busy || awaitingRoute
-                    ? "Calculating route…"
-                    : quote && !quote.isExecutable
-                      ? "Insufficient balance"
-                      : error
-                        ? "Try again"
-                        : "Deposit"}
+        </div>
+        {catalog && freshness}
+        <div className="nx-actions">
+          {offerRoute && (
+            <button type="button" className="nx-secondary" onClick={() => void request(true)}>
+              Check an intent route instead
             </button>
-          </div>
-        </form>
-      </section>
+          )}
+          <button
+            className="nx-primary"
+            type="submit"
+            disabled={
+              !catalog ||
+              !Number(text) ||
+              busy ||
+              awaitingRoute ||
+              manual?.length === 0 ||
+              Boolean(quote && !quote.isExecutable)
+            }
+          >
+            {(busy || awaitingRoute) && <span className="nx-output-spinner" aria-hidden="true" />}
+            {!Number(text)
+              ? "Enter amount"
+              : !catalog
+                ? catalogError
+                  ? "Funding unavailable"
+                  : "Loading funding assets…"
+                : busy || awaitingRoute
+                  ? "Calculating route…"
+                  : quote && !quote.isExecutable
+                    ? "Insufficient balance"
+                    : error
+                      ? "Try again"
+                      : "Deposit"}
+          </button>
+        </div>
+      </form>
       {catalog && picker && (
         <SourcePicker
           catalog={catalog}
@@ -274,7 +277,7 @@ function AmountForm({
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -289,25 +292,19 @@ export default function ExactOut(props: DepositFlowProps) {
     destination?.recipient,
   ].join(":");
   return (
-    <div
-      className="nx-funding-sheet-host nx-output-host"
-      style={{ "--nx-output-art": `url("${backdrop}")` } as CSSProperties}
-    >
-      <style>{styles}</style>
-      <AmountForm
-        key={sessionKey}
-        props={props}
-        catalog={catalog}
-        catalogError={error}
-        refresh={catalog ? refreshBalances : retry}
-        freshness={
-          <BalanceFreshness
-            status={balanceStatus}
-            onRefresh={refreshBalances}
-            onObserve={observeBalances}
-          />
-        }
-      />
-    </div>
+    <AmountForm
+      key={sessionKey}
+      props={props}
+      catalog={catalog}
+      catalogError={error}
+      refresh={catalog ? refreshBalances : retry}
+      freshness={
+        <BalanceFreshness
+          status={balanceStatus}
+          onRefresh={refreshBalances}
+          onObserve={observeBalances}
+        />
+      }
+    />
   );
 }

@@ -3,6 +3,8 @@ import type { Quote } from "../../api/types";
 import type { DepositDestinationToken } from "../../config";
 import { AssetLogo } from "../../ui/AssetLogo";
 import { DepositAmountInput } from "../../ui/DepositAmountInput";
+import amountStyles from "../../ui/deposit-destination.css?inline";
+import { Icon } from "../../ui/Screen";
 import { assetId } from "../funding";
 import { formatTokenBalance } from "../funding-options";
 import { formatUsd, summarizePortfolioUsd } from "../portfolio-usd";
@@ -70,81 +72,40 @@ export function ExactOutAmount({
       ? undefined
       : "0";
   const destinationName = chain ? `${symbol} on ${chain.name}` : symbol;
+  const displayAmount = usdMode ? (dollars?.value ?? "") : value;
   const tokenContents = (
     <>
-      <span className="nx-output-logo">
-        <AssetLogo label={symbol} url={token?.logo ?? held?.logo} />
-        {chain?.logo && (
-          <span className="nx-output-network">
-            <AssetLogo label={chain.name} url={chain.logo} />
-          </span>
-        )}
-      </span>
-      <span>{symbol}</span>
-      {onChangeDestination && (
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+      <AssetLogo label={symbol} url={token?.logo ?? held?.logo} />
+      <strong>{symbol}</strong>
+      {chain && (
+        <>
+          <span>on</span>
+          <AssetLogo label={chain.name} url={chain.logo} />
+          <span>{chain.name}</span>
+        </>
       )}
+      {onChangeDestination && <Icon name="right" size={14} />}
     </>
   );
   return (
-    <section className="nx-output-card" aria-label="Deposit amount">
-      <div className="nx-output-line">
-        <span className="nx-output-eyebrow">Deposit</span>
-        <button
-          className="nx-output-caption nx-output-refresh"
-          type="button"
-          onClick={onRefresh}
-          disabled={!onRefresh}
-          aria-label="Refresh balances"
-          title="Refresh balances"
-        >
-          Total Balance:{" "}
-          <strong>
-            {portfolio?.total === undefined ? "—" : formatUsd(portfolio.total)}
-            {portfolio?.total !== undefined && portfolio.partial && " (partial)"}
-          </strong>
-        </button>
-      </div>
-      <div className="nx-output-controls">
-        <div className="nx-output-entry">
-          {usdMode && <span className="nx-output-currency">$</span>}
-          <DepositAmountInput
-            aria-label={usdMode ? "Amount to deposit in US dollars" : "Amount to deposit"}
-            placeholder="0"
-            value={usdMode ? (dollars?.value ?? "") : value}
-            onChange={(next) => {
-              setPercent(undefined);
-              setUnitAmount(next, usdMode);
-            }}
-          />
-          {onChangeDestination ? (
-            <button
-              type="button"
-              className="nx-output-token"
-              aria-label={`Change deposit token, ${destinationName}`}
-              onClick={onChangeDestination}
-            >
-              {tokenContents}
-            </button>
-          ) : (
-            <span className="nx-output-token" title={destinationName}>
-              {tokenContents}
-            </span>
-          )}
-        </div>
-        <div className="nx-output-line nx-output-caption">
+    <section className="nx-output-amount" aria-label="Deposit amount">
+      <style>{amountStyles}</style>
+      <div className="nx-destination">
+        <p className="nx-destination-label">Amount to deposit</p>
+        <div className="nx-receive-line">
+          <div className="nx-receive-value nx-output-entry">
+            {usdMode && <span aria-hidden="true">$</span>}
+            <DepositAmountInput
+              aria-label={usdMode ? "Amount to deposit in US dollars" : "Amount to deposit"}
+              placeholder="0"
+              size={Math.min(20, Math.max(1, displayAmount.length))}
+              value={displayAmount}
+              onChange={(next) => {
+                setPercent(undefined);
+                setUnitAmount(next, usdMode);
+              }}
+            />
+          </div>
           <button
             className="nx-output-mode"
             type="button"
@@ -164,43 +125,71 @@ export function ExactOutAmount({
             ≈ {usdMode ? `${value || "0"} ${symbol}` : displayFiat}
             {priced && " ↕"}
           </button>
-          <span>
-            Balance:{" "}
-            <strong>
-              {usdMode && held?.valueUsd != null
-                ? formatUsd(held.valueUsd)
-                : walletBalance === undefined
-                  ? "—"
-                  : `${walletBalance} ${symbol}`}
-            </strong>
-          </span>
         </div>
-        <fieldset className="nx-output-percent">
-          <legend className="nx-sr">Percentage of total funding balance</legend>
-          {[25, 50, 75, 100].map((percent) => {
-            const usd =
-              !portfolio || portfolio.partial || catalog?.balancesStale
-                ? undefined
-                : portfolioPortionUsd(portfolio.total, percent, usdMode);
-            const amount = usd && priced ? tokenFromDollars(usd, held) : "";
-            return (
-              <button
-                type="button"
-                key={percent}
-                aria-pressed={selectedPercent === percent}
-                disabled={!amount || amount === "0"}
-                onClick={() => {
-                  if (usd === undefined) return;
-                  setPercent(percent);
-                  setUnitAmount(usdMode ? usd : amount, usdMode);
-                }}
-              >
-                {percent === 100 ? "MAX" : `${percent}%`}
-              </button>
-            );
-          })}
-        </fieldset>
+        {onChangeDestination ? (
+          <button
+            type="button"
+            className="nx-destination-meta nx-output-token"
+            aria-label={`Change deposit token, ${destinationName}`}
+            onClick={onChangeDestination}
+          >
+            {tokenContents}
+          </button>
+        ) : (
+          <span className="nx-destination-meta nx-output-token">{tokenContents}</span>
+        )}
       </div>
+      <div className="nx-output-balance">
+        <button
+          className="nx-output-refresh"
+          type="button"
+          onClick={onRefresh}
+          disabled={!onRefresh}
+          aria-label="Refresh balances"
+          title="Refresh balances"
+        >
+          Total balance{" "}
+          <strong>
+            {portfolio?.total === undefined ? "—" : formatUsd(portfolio.total)}
+            {portfolio?.total !== undefined && portfolio.partial && " (partial)"}
+          </strong>
+        </button>
+        <span>
+          Balance:{" "}
+          <strong>
+            {usdMode && held?.valueUsd != null
+              ? formatUsd(held.valueUsd)
+              : walletBalance === undefined
+                ? "—"
+                : `${walletBalance} ${symbol}`}
+          </strong>
+        </span>
+      </div>
+      <fieldset className="nx-output-percent">
+        <legend className="nx-sr">Percentage of total funding balance</legend>
+        {[25, 50, 75, 100].map((percent) => {
+          const usd =
+            !portfolio || portfolio.partial || catalog?.balancesStale
+              ? undefined
+              : portfolioPortionUsd(portfolio.total, percent, usdMode);
+          const amount = usd && priced ? tokenFromDollars(usd, held) : "";
+          return (
+            <button
+              type="button"
+              key={percent}
+              aria-pressed={selectedPercent === percent}
+              disabled={!amount || amount === "0"}
+              onClick={() => {
+                if (usd === undefined) return;
+                setPercent(percent);
+                setUnitAmount(usdMode ? usd : amount, usdMode);
+              }}
+            >
+              {percent === 100 ? "MAX" : `${percent}%`}
+            </button>
+          );
+        })}
+      </fieldset>
     </section>
   );
 }

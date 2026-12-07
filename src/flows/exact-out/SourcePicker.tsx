@@ -108,14 +108,14 @@ export function SourcePicker({
   }
   function tokenRow(option: TokenOption) {
     return (
-      <label key={option.id} className="nx-selector-row">
+      <label className="nx-selector-row">
+        <TokenContent token={option} />
         <input
           type="checkbox"
           checked={selectedIds.has(option.id)}
           disabled={Boolean(option.disabledReason) && !selectedIds.has(option.id)}
           onChange={() => toggle([option.id])}
         />
-        <TokenContent token={option} />
       </label>
     );
   }
@@ -124,39 +124,15 @@ export function SourcePicker({
     <SelectorSheet title={title} onBack={onBack}>
       <style>{selector}</style>
       <style>{styles}</style>
-      <div className="nx-output-picker">
-        <header>
-          <button type="button" className="nx-icon" aria-label="Go back" onClick={onBack}>
-            <Icon name="back" size={16} />
-          </button>
-          <div>
-            <h2>{title}</h2>
-            <small>
-              {tab === "Manual"
-                ? `${ids.length} ${ids.length === 1 ? "asset" : "assets"} selected`
-                : "Auto selection"}
-            </small>
-          </div>
-          {ids.length > 0 && (
-            <button
-              type="button"
-              className="nx-output-clear"
-              onClick={() => {
-                setTab("Manual");
-                setIds([]);
-              }}
-            >
-              Deselect all
-            </button>
-          )}
-        </header>
-        <div className="nx-output-picker-search">
-          <label>
-            <Icon name="search" size={18} />
+      <div className="nx-asset-picker">
+        <div className="nx-asset-controls">
+          <label className="nx-asset-search">
+            <Icon name="search" size={16} />
             <input
-              aria-label="Search token, chain or address"
-              placeholder="Search token, chain or address"
+              aria-label="Search token or chain"
+              placeholder="Search token or chain"
               type="search"
+              autoComplete="off"
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -173,6 +149,9 @@ export function SourcePicker({
               onAction("chain.selected");
             }}
           />
+          <button type="button" className="nx-selector-close" aria-label="Close" onClick={onBack}>
+            <Icon name="close" size={16} />
+          </button>
         </div>
         <fieldset className="nx-output-tabs">
           <legend className="nx-sr">Funding asset filters</legend>
@@ -187,70 +166,103 @@ export function SourcePicker({
             </button>
           ))}
         </fieldset>
+        <div className="nx-output-selection">
+          <small role="status">
+            {tab === "Manual"
+              ? `${ids.length} ${ids.length === 1 ? "asset" : "assets"} selected`
+              : "Auto selection"}
+          </small>
+          {ids.length > 0 && (
+            <button
+              type="button"
+              className="nx-link"
+              onClick={() => {
+                setTab("Manual");
+                setIds([]);
+              }}
+            >
+              Deselect all
+            </button>
+          )}
+        </div>
         <section className="nx-asset-list" aria-label="Funding assets">
           {groups.length === 0 && (
             <p className="nx-selector-empty" role="status">
-              No tokens found
+              {query || chain ? "No tokens match your search" : "No tokens are available"}
             </p>
           )}
-          {groups.slice(0, limit).map((group) => {
-            const first = group.rows[0];
-            if (group.rows.length === 1) return tokenRow(first);
-            const groupIds = group.rows
-              .filter((row) => !row.disabledReason || selectedIds.has(row.id))
-              .map((row) => row.id);
-            const all = groupIds.length > 0 && groupIds.every((id) => selectedIds.has(id));
-            const some = !all && groupIds.some((id) => selectedIds.has(id));
-            const open = expanded.includes(group.key);
-            const totalPriced = group.rows.every((row) => assets.get(row.id)?.valueUsd != null);
-            return (
-              <div key={group.key} className="nx-output-group">
-                <div className="nx-selector-row">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${group.key} across networks`}
-                    checked={all}
-                    ref={(input) => {
-                      if (input) input.indeterminate = some;
-                    }}
-                    disabled={!groupIds.length}
-                    onChange={() => toggle(groupIds)}
-                  />
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() =>
-                      setExpanded(
-                        open
-                          ? expanded.filter((key) => key !== group.key)
-                          : [...expanded, group.key],
-                      )
-                    }
-                  >
-                    <TokenContent
-                      token={{
-                        id: group.key,
-                        symbol: group.key,
-                        logoUrl: first.logoUrl,
-                        chainName: "Unified balance",
-                        balanceLabel: unifiedAmount(group.rows, assets, group.key),
-                        fiatLabel: totalPriced ? formatUsd(group.usd) : undefined,
+          <ul className="nx-selector-list" aria-label={title}>
+            {groups.slice(0, limit).map((group, index) => {
+              const first = group.rows[0];
+              const delay = { animationDelay: `${Math.min(index, 6) * 24}ms` };
+              if (group.rows.length === 1)
+                return (
+                  <li key={group.key} style={delay}>
+                    {tokenRow(first)}
+                  </li>
+                );
+              const groupIds = group.rows
+                .filter((row) => !row.disabledReason || selectedIds.has(row.id))
+                .map((row) => row.id);
+              const all = groupIds.length > 0 && groupIds.every((id) => selectedIds.has(id));
+              const some = !all && groupIds.some((id) => selectedIds.has(id));
+              const open = expanded.includes(group.key);
+              const totalPriced = group.rows.every((row) => assets.get(row.id)?.valueUsd != null);
+              return (
+                <li key={group.key} style={delay}>
+                  <div className="nx-selector-row nx-output-group">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setExpanded(
+                          open
+                            ? expanded.filter((key) => key !== group.key)
+                            : [...expanded, group.key],
+                        )
+                      }
+                    >
+                      <TokenContent
+                        token={{
+                          id: group.key,
+                          symbol: group.key,
+                          logoUrl: first.logoUrl,
+                          chainName: "Unified balance",
+                          balanceLabel: unifiedAmount(group.rows, assets, group.key),
+                          fiatLabel: totalPriced ? formatUsd(group.usd) : undefined,
+                        }}
+                      />
+                      <Icon name="right" size={16} />
+                    </button>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${group.key} across networks`}
+                      checked={all}
+                      ref={(input) => {
+                        if (input) input.indeterminate = some;
                       }}
+                      disabled={!groupIds.length}
+                      onChange={() => toggle(groupIds)}
                     />
-                    <Icon name="right" size={14} />
-                  </button>
-                </div>
-                {open && <div className="nx-output-children">{group.rows.map(tokenRow)}</div>}
-              </div>
-            );
-          })}
+                  </div>
+                  {open && (
+                    <ul className="nx-output-children" aria-label={`${group.key} by network`}>
+                      {group.rows.map((option) => (
+                        <li key={option.id}>{tokenRow(option)}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           {groups.length > limit && (
             <button type="button" className="nx-secondary" onClick={() => setLimit(limit + 40)}>
               Show more tokens
             </button>
           )}
         </section>
-        <footer>
+        <footer className="nx-selector-actions">
           {Boolean(deficit && requiredUsd) && (
             <div className="nx-output-deficit" role="status">
               <span>
