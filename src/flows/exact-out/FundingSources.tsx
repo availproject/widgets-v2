@@ -35,13 +35,9 @@ export function FundingSources({
     : catalog.balances.filter((asset) => selected.has(assetId(asset.chainId, asset.address)));
   const count = busy ? 0 : (quote?.input.length ?? preview.length);
   return (
-    <section
-      className="nx-output-card nx-output-sources"
-      aria-label="Funding assets"
-      aria-busy={busy}
-    >
+    <section className="nx-output-sources" aria-label="Funding assets" aria-busy={busy}>
       <div className="nx-output-line">
-        <h3 className="nx-output-eyebrow">
+        <h3 className="nx-output-heading">
           Pay with{count > 0 && ` · ${count} ${count === 1 ? "asset" : "assets"}`}
           {count > 0 && manual === undefined && <span className="nx-output-auto">Auto</span>}
         </h3>
