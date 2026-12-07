@@ -9,22 +9,25 @@ interface Props {
   quote?: Quote;
   manual?: readonly string[];
   busy: boolean;
+  canEdit: boolean;
   onEdit(): void;
   onAuto(): void;
 }
 
-export function FundingSources({ catalog, quote, manual, busy, onEdit, onAuto }: Props) {
+export function FundingSources({ catalog, quote, manual, busy, canEdit, onEdit, onAuto }: Props) {
   const count = quote?.input.length ?? manual?.length ?? 0;
   return (
     <section className="nx-output-card nx-output-sources" aria-label="Funding assets">
       <div className="nx-output-line">
         <h3 className="nx-output-eyebrow">
           Pay with{count > 0 && ` · ${count} ${count === 1 ? "asset" : "assets"}`}
-          {manual === undefined && <span className="nx-output-auto">Auto</span>}
+          {count > 0 && manual === undefined && <span className="nx-output-auto">Auto</span>}
         </h3>
-        <button type="button" className="nx-output-edit" onClick={onEdit}>
-          Edit tokens
-        </button>
+        {(canEdit || manual !== undefined) && (
+          <button type="button" className="nx-output-edit" onClick={onEdit}>
+            Edit tokens
+          </button>
+        )}
       </div>
       {busy ? (
         <p className="nx-output-quote-status" role="status">
