@@ -11,10 +11,11 @@ const wallet = createAppKit({
   networks: [base, arbitrum, mainnet, optimism],
   adapters: [new EthersAdapter()],
   metadata: {
-    name: "Nexus Widgets",
+    name: "Avail Nexus Widgets",
     description: "Deposit playground",
     url: location.origin,
-    icons: [new URL("/nexus.svg", location.origin).href],
+    // Wallets on a second device must be able to load the icon even when this demo is on localhost.
+    icons: ["https://www.availproject.org/assets/favicon/apple-touch-icon.png"],
   },
   features: { analytics: false, email: false, socials: false, swaps: false, onramp: false },
 });

@@ -59,7 +59,13 @@ export function Playground({ account, provider, onConnect, connectionError }: Pl
     <>
       <header className="topbar">
         <div className="wordmark">
-          <img src="/nexus.svg" alt="" width="28" height="28" /> Nexus Widgets
+          <img
+            src={`${import.meta.env.BASE_URL}avail-logo.svg`}
+            alt="Avail"
+            width="74"
+            height="24"
+          />
+          Nexus Widgets
         </div>
         <button
           type="button"
