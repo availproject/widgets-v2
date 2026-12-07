@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import type { Quote } from "../../api/types";
 import type { DepositDestinationToken } from "../../config";
 import { AssetLogo } from "../../ui/AssetLogo";
@@ -73,6 +73,9 @@ export function ExactOutAmount({
       : "0";
   const destinationName = chain ? `${symbol} on ${chain.name}` : symbol;
   const displayAmount = usdMode ? (dollars?.value ?? "") : value;
+  const digits = displayAmount.split(".")[0].length;
+  const separators = Math.max(0, Math.floor((digits - 1) / 3));
+  const columns = Math.max(1, displayAmount.length + separators + Number(usdMode));
   const tokenContents = (
     <>
       <AssetLogo label={symbol} url={token?.logo ?? held?.logo} />
@@ -93,12 +96,15 @@ export function ExactOutAmount({
       <div className="nx-destination">
         <p className="nx-destination-label">Amount to deposit</p>
         <div className="nx-receive-line">
-          <div className="nx-receive-value nx-output-entry">
+          <div
+            className="nx-receive-value nx-output-entry"
+            style={{ "--nx-output-columns": columns } as CSSProperties}
+          >
             {usdMode && <span aria-hidden="true">$</span>}
             <DepositAmountInput
               aria-label={usdMode ? "Amount to deposit in US dollars" : "Amount to deposit"}
               placeholder="0"
-              size={Math.min(20, Math.max(1, displayAmount.length))}
+              size={columns}
               value={displayAmount}
               onChange={(next) => {
                 setPercent(undefined);
