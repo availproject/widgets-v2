@@ -11,12 +11,14 @@
   padding: 8px;
 }
 .nx-output-amount .nx-destination {
+  container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
 }
 .nx-output-amount .nx-receive-line {
   max-width: 100%;
 }
-.nx-output-entry {
+.nx-receive-value.nx-output-entry {
+  font-size: clamp(14px, calc((100cqi - 4px) / (var(--nx-output-columns) * 0.64)), 48px);
   align-items: baseline;
   display: inline-flex;
   min-width: 0;
@@ -34,9 +36,6 @@
   letter-spacing: inherit;
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-.nx-output-entry span + input {
-  max-width: calc(100% - 1ch);
 }
 .nx-output-mode,
 .nx-output-token,
