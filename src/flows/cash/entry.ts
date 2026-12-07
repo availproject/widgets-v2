@@ -1,2 +1,2 @@
-import { lazy } from "react";
-export const cashFlow = lazy(() => import("./CashFlow"));
+import { lazyDepositFlow } from "../types";
+export const cashFlow = lazyDepositFlow(() => import("./CashFlow"));
