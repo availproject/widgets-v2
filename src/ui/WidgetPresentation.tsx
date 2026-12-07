@@ -21,29 +21,6 @@ interface PresentationProps {
   children: ReactNode;
 }
 
-function Branding({ appearance, action }: { appearance?: Appearance; action?: ReactNode }) {
-  const [failedLogo, setFailedLogo] = useState<string>();
-  const name = appearance?.appName?.trim();
-  const logo = appearance?.appLogoURL?.trim();
-  if (!name && (!logo || logo === failedLogo) && !action) return null;
-  return (
-    <header className="nx-branding">
-      {logo && logo !== failedLogo && (
-        <img
-          src={logo}
-          alt={name ? "" : "Application logo"}
-          width={24}
-          height={24}
-          referrerPolicy="no-referrer"
-          onError={() => setFailedLogo(logo)}
-        />
-      )}
-      {name && <span>{name}</span>}
-      {action}
-    </header>
-  );
-}
-
 function focusedElement(doc: Document) {
   let el = doc.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
@@ -51,10 +28,6 @@ function focusedElement(doc: Document) {
 }
 
 function containTab(event: KeyboardEvent<HTMLDialogElement>) {
-  if (event.key === "Escape") {
-    event.stopPropagation();
-    return;
-  }
   if (event.key !== "Tab" || event.defaultPrevented) return;
   const controls = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(
@@ -70,13 +43,11 @@ function containTab(event: KeyboardEvent<HTMLDialogElement>) {
 }
 
 function DepositDialog({
-  appearance,
   label,
   onClose,
   opener,
   children,
 }: {
-  appearance?: Appearance;
   label: string;
   onClose: () => void;
   opener: RefObject<HTMLButtonElement | null>;
@@ -102,31 +73,32 @@ function DepositDialog({
         open
         aria-modal="true"
         aria-label={label}
-        className="nx-dialog"
-        onKeyDown={containTab}
+        className="nx-modal"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented) {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          } else containTab(event);
+        }}
       >
-        <Branding
-          appearance={appearance}
-          action={
-            <button
-              type="button"
-              className="nx-icon nx-close"
-              aria-label="Close deposit"
-              ref={closeButton}
-              onClick={onClose}
-            >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                <path
-                  d="m4 4 10 10M14 4 4 14"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          }
-        />
-        {children}
+        <button
+          type="button"
+          className="nx-icon nx-close"
+          aria-label="Close deposit"
+          ref={closeButton}
+          onClick={onClose}
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path
+              d="m4 4 10 10M14 4 4 14"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+        <div className="nx-dialog">{children}</div>
       </dialog>
     </div>
   );
@@ -144,13 +116,7 @@ export function WidgetPresentation({
 }: PresentationProps) {
   const [localOpen, setLocalOpen] = useState(defaultOpen);
   const launcher = useRef<HTMLButtonElement>(null);
-  if (embed)
-    return (
-      <WidgetFrame appearance={appearance}>
-        <Branding appearance={appearance} />
-        {children}
-      </WidgetFrame>
-    );
+  if (embed) return <WidgetFrame appearance={appearance}>{children}</WidgetFrame>;
 
   const controlled = open !== undefined;
   const visible = open ?? localOpen;
@@ -181,12 +147,7 @@ export function WidgetPresentation({
         typeof document !== "undefined" &&
         createPortal(
           <WidgetFrame appearance={appearance} surface="overlay">
-            <DepositDialog
-              appearance={appearance}
-              label={label}
-              opener={launcher}
-              onClose={() => change(false)}
-            >
+            <DepositDialog label={label} opener={launcher} onClose={() => change(false)}>
               {children}
             </DepositDialog>
           </WidgetFrame>,

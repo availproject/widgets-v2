@@ -83,19 +83,27 @@
   z-index: 1000;
   display: grid;
   place-items: center;
-  padding: 12px;
+  padding: 54px 12px 12px;
   background: rgb(12 17 25 / 50%);
   overscroll-behavior: contain;
 }
-.nx-dialog {
+.nx-modal {
   position: relative;
   inset: auto;
   margin: 0;
-  padding: 8px;
-  min-inline-size: 0;
+  padding: 0;
   inline-size: min(100%, var(--nx-width, 450px));
   max-inline-size: none;
-  max-block-size: calc(100dvh - 24px);
+  max-block-size: none;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.nx-dialog {
+  padding: 8px;
+  min-inline-size: 0;
+  max-block-size: calc(100dvh - 66px);
   overflow: auto;
   overscroll-behavior: contain;
   border: 0;
@@ -104,21 +112,14 @@
   color: var(--ink);
   box-shadow: var(--shell-shadow);
 }
-.nx-branding {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 6px 10px 10px;
-  color: var(--ink);
-  font-weight: 600;
-}
-.nx-branding img {
-  flex-shrink: 0;
-  object-fit: contain;
-}
-.nx-close {
-  margin-inline-start: auto;
+.nx-modal > .nx-close {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: calc(100% + 6px);
+  width: 40px;
+  height: 40px;
+  background-color: var(--card);
+  box-shadow: var(--card-shadow);
 }
 @media (prefers-color-scheme: dark) {
   .nx-frame[data-theme="system"] {

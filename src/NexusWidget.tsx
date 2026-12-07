@@ -36,7 +36,11 @@ export function NexusWidget({
       launcherLabel={config.title}
     >
       <Home
-        title={config.title ?? config.appearance?.heading}
+        title={
+          config.title ??
+          config.appearance?.heading ??
+          (config.appearance?.appName ? `Deposit to ${config.appearance.appName}` : undefined)
+        }
         cashEnabled={config.onramp?.enabled}
         onWallet={() => select("wallet")}
         onCash={() => select("cash")}
