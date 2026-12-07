@@ -7,7 +7,7 @@ import type { FundingCatalog } from "../useFundingCatalog";
 import { type Amounts, inputSources } from "./amounts";
 import { quoteExactIn } from "./quote";
 
-interface Preview {
+export interface Preview {
   props: DepositFlowProps;
   catalog: FundingCatalog;
   amounts: Amounts;
