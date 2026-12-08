@@ -1,88 +1,42 @@
-.nx-review-page .nx-spend-clock svg {
-  width: 22px;
-  height: 22px;
-  transform: rotate(-90deg);
-}
 .nx-panel.nx-review-page,
 .nx-panel.nx-result-panel:has(.nx-review) {
   padding: 0;
   background: transparent;
   box-shadow: none;
 }
-.nx-review-page .nx-header {
-  padding: 0 2px;
-  margin: 0 0 12px;
-  border: 0;
-  min-height: 28px;
+.nx-review-page {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-.nx-review-page .nx-header h2 {
-  font: 500 17px / 24px var(--nx-body-font);
+.nx-panel.nx-review-card {
+  padding: 8px;
+  animation: none;
 }
-.nx-review-page .nx-header .nx-icon {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  background: var(--card);
-}
-.nx-review-page .nx-header .nx-icon:first-child {
-  position: relative;
-  border: 0;
-  background: transparent;
-}
-.nx-review-page .nx-header .nx-icon:first-child svg {
-  display: none;
-}
-.nx-review-page .nx-header .nx-icon:first-child::before,
-.nx-review-page .nx-header .nx-icon:first-child::after {
-  content: "";
-  position: absolute;
-}
-.nx-review-page .nx-header .nx-icon:first-child::before {
-  width: 8px;
-  height: 8px;
-  left: 7px;
-  transform: rotate(45deg);
-  border: solid currentColor;
-  border-width: 0 0 1.5px 1.5px;
-}
-.nx-review-page .nx-header .nx-icon:first-child::after {
-  left: 7px;
-  width: 14px;
-  border-top: 1.5px solid currentColor;
-}
-.nx-review {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  box-shadow: var(--card-shadow);
-  overflow: hidden;
+:where(.nx-review-page) .nx-review-row > span {
+  min-width: 0;
 }
 .nx-review-ends {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  padding: 16px 14px;
-  background: linear-gradient(
-    to bottom,
-    var(--card),
-    color-mix(in srgb, var(--accent) 7%, var(--card))
-  );
-  min-height: 79px;
+  padding: 16px 12px;
   gap: 8px;
+  font-variant-numeric: tabular-nums;
 }
 .nx-review-ends b {
-  font-size: 18px;
-  font-weight: 600;
+  font: 500 24px / 30px var(--nx-body-font);
+  letter-spacing: -0.02em;
 }
 .nx-review-ends small {
   color: var(--muted);
-  font-size: 10px;
+  font: 400 14px / 18px var(--nx-body-font);
+  letter-spacing: normal;
   display: block;
 }
 .nx-review-ends > :where(div) > small {
-  margin-top: 5px;
-  font-size: 9px;
+  margin-block-start: 4px;
 }
 .nx-review-ends :where(b) small {
   display: inline;
@@ -133,6 +87,14 @@
 .nx-review-row small:not(:empty) {
   margin-block-start: 4px;
 }
+.nx-review-page .nx-review-row {
+  padding: 12px;
+  font: 500 16px / 20px var(--nx-body-font);
+  align-items: baseline;
+}
+.nx-review-page .nx-review-row small {
+  font: 400 14px / 18px var(--nx-body-font);
+}
 .nx-review summary {
   cursor: pointer;
   list-style: none;
@@ -153,6 +115,12 @@
   gap: 6px;
   color: var(--accent);
   line-height: 15px;
+}
+.nx-review-page .nx-review .nx-detail-label {
+  color: var(--accent-text);
+}
+.nx-review-page .nx-review summary:hover {
+  background-color: var(--hover);
 }
 .nx-detail-label i,
 .nx-review-route summary::after {
@@ -180,13 +148,13 @@
 .nx-review-route {
   border-top: 1px solid var(--line);
 }
-.nx-review-route summary {
+.nx-review-route > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 16px;
-  min-height: 24px;
-  font-size: 12px;
+  padding: 12px;
+  min-height: 44px;
+  font: 400 14px / 18px var(--nx-body-font);
   color: var(--muted);
 }
 .nx-review-extra {
@@ -194,6 +162,10 @@
   border-block-start: 1px solid var(--line);
   background: var(--band);
   font-size: 12px;
+}
+.nx-review-page .nx-review-extra {
+  padding: 12px;
+  font: 400 14px / 18px var(--nx-body-font);
 }
 .nx-review-source {
   padding-block: 5px;
@@ -222,26 +194,37 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.nx-review-page > .nx-primary {
-  margin-top: 10px;
-  border-radius: 10px;
-  min-height: 42px;
-  font-size: 14px;
+.nx-review-page .nx-review dl > div {
+  align-items: baseline;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .nx-review-page > .nx-primary:enabled {
-    animation: nx-review-pulse 1.8s ease-in-out infinite;
+.nx-review-page .nx-review dd {
+  min-width: 0;
+}
+.nx-review-page > p {
+  padding-inline: 12px;
+  font: 400 14px / 18px var(--nx-body-font);
+}
+.nx-review-page > [role="alert"] {
+  color: var(--bad);
+}
+.nx-review-page > [role="status"] {
+  color: var(--warn);
+}
+@container (max-width: 340px) {
+  .nx-review-card .nx-header {
+    padding: 8px;
+    gap: 4px;
   }
-  @keyframes nx-review-pulse {
-    58% {
-      transform: scale(1.009);
-      box-shadow: 0 4px 12px var(--accent-tint);
-    }
+  .nx-review-ends b {
+    font-size: 20px;
+    line-height: 26px;
   }
 }
 .nx-review[data-receipt] {
-  border: 0;
+  background: var(--card);
   border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
   padding: 4px 20px;
 }
 .nx-review[data-receipt] .nx-review-row {
@@ -329,14 +312,4 @@
 .nx-result-panel .nx-outcome .nx-destination p {
   font-size: 16px;
   color: var(--ink);
-}
-
-.nx-review-page .nx-spend-clock {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  position: relative;
-  font-size: 0;
-  color: var(--accent-text);
 }

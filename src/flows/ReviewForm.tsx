@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import editorStyles from "../ui/deposit-editor.css?inline";
 import { QuoteClock } from "../ui/QuoteClock";
 import { ScreenHeader } from "../ui/Screen";
 import { ReviewDetails } from "./review-details";
@@ -24,23 +25,27 @@ export function ReviewForm({
 }) {
   return (
     <section className="nx-panel nx-review-page">
-      <ScreenHeader
-        title="Confirm Deposit"
-        onBack={onBack}
-        action={
-          <>
-            {quote && <QuoteClock key={quote.quoteId} expiry={quote.expiry} />} {history}
-          </>
-        }
-      />
-      <ReviewDetails
-        values={values}
-        appName={appName}
-        exactOutput={exactOutput}
-        quote={quote}
-        direct={direct}
-        catalog={catalog}
-      />
+      <style>{editorStyles}</style>
+      <div className="nx-panel nx-editor-card nx-review-card">
+        <ScreenHeader
+          title="Confirm Deposit"
+          onBack={onBack}
+          action={
+            <>
+              {quote && <QuoteClock key={quote.quoteId} expiry={quote.expiry} />}
+              {history}
+            </>
+          }
+        />
+        <ReviewDetails
+          values={values}
+          appName={appName}
+          exactOutput={exactOutput}
+          quote={quote}
+          direct={direct}
+          catalog={catalog}
+        />
+      </div>
       {quote?.executionWarnings.map((w) => (
         <p key={w.code} role="alert">
           {w.message}
