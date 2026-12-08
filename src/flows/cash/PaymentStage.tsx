@@ -116,6 +116,7 @@ export function PaymentStage({
     );
   const settled = state === "SETTLED";
   const paying = state === "ACTION_REQUIRED" || state === "AWAITING_USER";
+  const canRecover = !payment.sessionId && !busy;
   const steps: ProgressStep[] = [
     {
       id: "purchase",
@@ -156,6 +157,7 @@ export function PaymentStage({
   ];
   return (
     <div className="nx-cash-stages">
+      <style>{styles}</style>
       <Progress
         title="Cash deposit"
         steps={steps}
@@ -169,8 +171,7 @@ export function PaymentStage({
           </div>
         }
       />
-      <section className="nx-panel">
-        <style>{styles}</style>
+      <section className="nx-panel" hidden={!settled && !paying && !error && !canRecover}>
         {settled && (
           <dl className="nx-cash-summary">
             <div>
@@ -264,12 +265,12 @@ export function PaymentStage({
               }}
             />
           )}
-          {!payment.sessionId && !busy && (
+          {canRecover && (
             <button type="button" className="nx-primary" onClick={onRecover}>
               Recover this payment session
             </button>
           )}
-          {!payment.sessionId && !busy && error && (
+          {canRecover && error && (
             <details>
               <summary>Unable to recover?</summary>
               <p>
