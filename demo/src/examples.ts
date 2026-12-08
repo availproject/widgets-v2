@@ -8,6 +8,8 @@ const pool = "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5";
 const supplyAbi = parseAbi([
   "function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode)",
 ]);
+// Checkout budget only. The wallet estimates the funded transaction after any approval.
+const aaveSupplyGasBudget = 350_000n;
 
 export const examples = {
   base: "USDC to my wallet on Base",
@@ -27,7 +29,7 @@ export function destination(example: keyof typeof examples, account: Address): D
         gasLimit:
           typeof measured === "string" && /^[1-9]\d*$/.test(measured)
             ? BigInt(measured)
-            : undefined,
+            : aaveSupplyGasBudget,
         chainId: 8453,
         token: baseUsdc,
         recipient: account,

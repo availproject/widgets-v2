@@ -12,6 +12,6 @@ Token addresses come from [Circle's USDC deployments](https://developers.circle.
 
 The playground sets the deposit recipient only after the wallet supplies a connected account and signing provider.
 
-For the Aave example, operators can set `VITE_AAVE_SUPPLY_GAS_LIMIT` to a measured positive integer gas limit for the configured Base USDC supply call. The widget uses this when pre-funding simulation is unavailable. Leave the value empty to use estimation. Re-measure after a pool or calldata change.
+The Aave example budgets 350,000 gas units for the Base USDC supply before a cash purchase when the wallet still needs funds or approval. Three confirmed calls to the same pool used between 175,996 and 213,385 units. Operators can override the budget with a positive integer in `VITE_AAVE_SUPPLY_GAS_LIMIT`. The wallet estimates the funded supply again after any approval. Recheck the budget after a pool or calldata change. [Supply receipts on BaseScan](https://basescan.org/tx/0x8e666e8297142ba343a157fcdfa81306f0f77ace95af54fb4373f61b9721d0ed), [second receipt](https://basescan.org/tx/0x164b9c8d109c8c7c1664c791233d5e2b97b2acbe327f17bd8f544ed7e7af9717), [third receipt](https://basescan.org/tx/0x6d549408cff803682755ba821981b26a71c0dcdf5ff9ff41c9589968863cbdac).
 
 The provider returns to `/onramp/complete` on the demo origin. Serve that path from `demo/dist/onramp/complete/index.html` before any single-page fallback. The included Vite development and preview servers handle this path on localhost as well.
