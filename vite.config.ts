@@ -13,9 +13,9 @@ export default defineConfig({
           groups: [
             { name: "widget-runtime", tags: ["$initial"], minShareCount: 3 },
             {
-              // Share the lazy catalogue controls between wallet and cash selectors.
+              // Share lazy deposit controls and history helpers across the funding flows.
               name: "deposit-catalog",
-              test: /[\\/](AssetSelector|ChainSelector|SelectorSheet|funding-metadata|funding-ui)/,
+              test: /[\\/](AssetSelector|ChainSelector|DepositAmountInput|SelectorSheet|funding-metadata|local-history)/,
               minShareCount: 2,
             },
           ],

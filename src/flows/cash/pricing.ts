@@ -1,17 +1,7 @@
 import { useEffect, useMemo } from "react";
 import type { CashClient, CashQuote, CashRequest, CashRoute } from "./api";
-import { detectCashCountry } from "./country";
+import { type CashInitial, cashAsset, cashCurrency } from "./catalog";
 import { useRequest } from "./useRequest";
-
-export function defaultCountry(
-  selected: string,
-  detected: string | undefined,
-  countries: readonly { countryCode: string }[] | undefined,
-) {
-  return (
-    selected || (countries?.some((item) => item.countryCode === detected) ? (detected ?? "") : "")
-  );
-}
 
 export function selectCashOffer(
   quotes: readonly CashQuote[] | undefined,
@@ -37,6 +27,7 @@ export function selectCashMethod(routes: readonly CashRoute[], partner: string, 
 
 interface PricingInput {
   api: CashClient;
+  initial?: CashInitial;
   account: string;
   chainId: string;
   token: string;
@@ -50,42 +41,39 @@ interface PricingInput {
 const noRoutes: readonly CashRoute[] = [];
 
 export function useCashPricing(input: PricingInput) {
-  const { api, account, chainId, token, amount, partner } = input;
+  const { api, account, chainId, token, amount, partner, initial } = input;
   const catalog = useRequest(
     useMemo(() => (signal: AbortSignal) => api.options("", signal), [api]),
+    0,
+    initial?.catalog,
   );
-  const region = useRequest(input.country ? undefined : detectCashCountry);
-  const country = defaultCountry(input.country, region.value, catalog.value?.countries);
+  const country = input.country || initial?.country || "";
+  const preloadedOptions = initial?.country === country ? initial?.options : undefined;
   const options = useRequest(
     useMemo(
       () => (country ? (signal: AbortSignal) => api.options(country, signal) : undefined),
       [api, country],
     ),
+    0,
+    preloadedOptions,
   );
   const currencies = options.value?.selection?.fiatCurrencies ?? [];
-  const currency = currencies.includes(input.currency)
-    ? input.currency
-    : (options.value?.selection?.defaultFiat ?? currencies[0] ?? "");
-  const asset = options.value?.selection?.cryptoCurrencies.find(
-    (item) => item.chainId === chainId && item.token.toLowerCase() === token.toLowerCase(),
-  );
+  const currency = cashCurrency(options.value, input.currency);
+  const asset = cashAsset(options.value, chainId, token);
   const routes = useRequest(
     useMemo(
       () =>
         asset && currency
-          ? (signal: AbortSignal) =>
-              api.routes(
-                {
-                  countryCode: country,
-                  sourceCurrencyCode: currency,
-                  destinationChainId: asset.chainId,
-                  destinationToken: asset.token,
-                },
-                signal,
-              )
+          ? (signal: AbortSignal) => api.routes(country, currency, asset, signal)
           : undefined,
       [api, asset, country, currency],
     ),
+    0,
+    preloadedOptions &&
+      options.value === preloadedOptions.value &&
+      currency === cashCurrency(options.value)
+      ? initial?.routes
+      : undefined,
   );
   const availableRoutes = routes.value?.routes ?? noRoutes;
   const { methods, selected } = selectCashMethod(availableRoutes, partner, input.method);
@@ -135,7 +123,7 @@ export function useCashPricing(input: PricingInput) {
     route: activeRoute,
     routes: availableRoutes,
     providers: options.value?.providers ?? catalog.value?.providers ?? [],
-    loading: catalog.loading || region.loading || options.loading || routes.loading,
+    loading: catalog.loading || options.loading || routes.loading,
     broken,
     request,
     estimate,

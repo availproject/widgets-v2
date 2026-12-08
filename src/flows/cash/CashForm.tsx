@@ -9,10 +9,12 @@ import type { CashClient, CashQuote, Selection } from "./api";
 import { CashPayment } from "./CashPayment";
 import { CashSelect } from "./CashSelect";
 import styles from "./cash.css?inline";
+import type { CashInitial } from "./catalog";
 import { useCashPricing } from "./pricing";
 
 interface FormProps extends Pick<DepositFlowProps, "account" | "onBack" | "onClose"> {
   api: CashClient;
+  initial?: CashInitial;
   chain?: Chain;
   tokenConfig?: DepositDestinationToken;
   destination: NonNullable<DepositFlowProps["config"]["destination"]>;
@@ -40,6 +42,7 @@ function fiat(value: string, currency: string) {
 
 export function CashForm({
   api,
+  initial,
   account,
   chain,
   tokenConfig,
@@ -59,6 +62,7 @@ export function CashForm({
   const token = destination.token;
   const prices = useCashPricing({
     api,
+    initial,
     account,
     chainId,
     token,
@@ -84,9 +88,17 @@ export function CashForm({
     (code === prices.currency ? countryDetails?.flagUrl : undefined) ||
     undefined;
   const fieldError = prices.broken?.error ?? prices.estimate.error ?? error;
-  const noPrice = Boolean(prices.estimate.value && !quote);
   const outsideLimits = prices.estimate.code === "ONRAMP_AMOUNT_OUT_OF_RANGE";
-  const hasFields = Boolean(prices.country && prices.currency);
+  const unavailable = prices.missingAsset
+    ? "This token is unavailable in your country."
+    : prices.missingRoutes
+      ? "No payment methods for this currency."
+      : prices.estimate.value && !quote
+        ? "Try another amount, method, or partner."
+        : undefined;
+  const retry =
+    prices.broken?.retry ??
+    (prices.estimate.error && !outsideLimits ? prices.estimate.retry : undefined);
   return (
     <section className="nx-panel nx-cash-panel nx-cash-editor">
       <style>{styles}</style>
@@ -98,7 +110,7 @@ export function CashForm({
             <CashSelect
               title="Country or region"
               value={prices.country}
-              placeholder={prices.loading ? "Detecting…" : "Select country"}
+              placeholder="Select country"
               variant="flag"
               disabled={busy}
               choices={prices.countries.map((item) => ({
@@ -134,7 +146,7 @@ export function CashForm({
               <span className="nx-cash-label">You pay</span>
               <DepositAmountInput
                 aria-label={prices.currency ? `Amount in ${prices.currency}` : "Amount to pay"}
-                disabled={!hasFields || prices.missingAsset || busy}
+                disabled={!prices.currency || prices.missingAsset || busy}
                 onChange={setAmount}
                 placeholder="0"
                 value={amount}
@@ -148,7 +160,7 @@ export function CashForm({
                 </span>
               )}
             </div>
-            {hasFields && (
+            {prices.currency && (
               <CashSelect
                 title="Select currency"
                 value={prices.currency}
@@ -220,31 +232,22 @@ export function CashForm({
           <div className="nx-cash-feedback" role="alert">
             <p>{fieldError}</p>
             {outsideLimits && <p>Change the amount or choose another payment method or partner.</p>}
-            {prices.broken && (
-              <button className="nx-link" type="button" onClick={prices.broken.retry}>
-                Retry payment options
-              </button>
-            )}
-            {prices.estimate.error && !outsideLimits && (
-              <button className="nx-link" type="button" onClick={prices.estimate.retry}>
-                Refresh prices
+            {retry && (
+              <button className="nx-link" type="button" onClick={retry}>
+                {prices.broken ? "Retry payment options" : "Refresh prices"}
               </button>
             )}
           </div>
         )}
-        {!fieldError && (prices.missingAsset || prices.missingRoutes || noPrice) && (
+        {!fieldError && unavailable && (
           <p className="nx-cash-feedback" role="status">
-            {prices.missingAsset
-              ? "This token is unavailable for cash purchases in your country."
-              : prices.missingRoutes
-                ? "No payment methods are available for this currency."
-                : "No quote is available. Try another amount, payment method, or partner."}
+            {unavailable}
           </p>
         )}
         <button className="nx-primary" type="submit" disabled={!quote || busy}>
           {busy
             ? "Opening payment provider…"
-            : prices.loading && !hasFields
+            : prices.loading && !prices.currency
               ? "Checking payment options…"
               : prices.estimate.loading
                 ? "Fetching prices…"
@@ -252,10 +255,7 @@ export function CashForm({
                   ? `Pay ${fiat(quote.sourceAmount, prices.currency)}`
                   : !prices.country
                     ? "Select country"
-                    : noPrice ||
-                        prices.estimate.error ||
-                        prices.missingAsset ||
-                        prices.missingRoutes
+                    : unavailable || prices.estimate.error
                       ? "Payment unavailable"
                       : "Enter amount"}
           {quote && !busy && <Icon name="external" size={16} />}

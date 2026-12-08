@@ -12,8 +12,9 @@ import { type FundingPreview, paymentActions } from "./operations";
 import { PaymentStage } from "./PaymentStage";
 import { paymentError, recoverPayment } from "./recover";
 import { type Payment, paymentStore } from "./storage";
-import { useRequest } from "./useRequest";
 import { useSession } from "./useSession";
+
+export { preloadCashCatalog } from "./catalog";
 
 type Connected = DepositFlowProps & {
   destination: NonNullable<DepositFlowProps["config"]["destination"]>;
@@ -22,7 +23,7 @@ type Connected = DepositFlowProps & {
 function Checkout({
   account,
   provider,
-  client,
+  cashInitial,
   onAction,
   onError,
   onComplete,
@@ -54,16 +55,7 @@ function Checkout({
   const [preview, setPreview] = useState<FundingPreview>();
   const active = useRef<AbortController | null>(null);
   const tracker = useSession(api, payment?.confirmed ? undefined : payment?.sessionId);
-  const activeChain = `EVM_${destination.chainId}`;
-  const destinationChain = useRequest(
-    useMemo(
-      () => async (signal: AbortSignal) => {
-        const chains = await client.getChains(undefined, signal);
-        return chains.find((chain) => chain.chainId === activeChain);
-      },
-      [activeChain, client],
-    ),
-  );
+  const destinationChain = cashInitial?.chain;
   const { session } = tracker;
   const failed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -137,7 +129,7 @@ function Checkout({
     persist,
     setPayment,
     onComplete,
-    explorerUrl: destinationChain.value?.explorerUrl ?? destination.explorerUrl,
+    explorerUrl: destinationChain?.explorerUrl ?? destination.explorerUrl,
     account,
     destination,
     session,
@@ -176,9 +168,9 @@ function Checkout({
   if (payment) {
     return (
       <PaymentStage
-        explorerUrl={destinationChain.value?.explorerUrl}
+        explorerUrl={destinationChain?.explorerUrl ?? destination.explorerUrl}
         preview={preview}
-        nativeCurrency={destinationChain.value?.nativeCurrency}
+        nativeCurrency={destinationChain?.nativeCurrency}
         landsAtWallet={
           !destination.call && destination.recipient.toLowerCase() === account.toLowerCase()
         }
@@ -219,8 +211,9 @@ function Checkout({
   return (
     <CashForm
       api={api}
+      initial={cashInitial}
       account={account}
-      chain={destinationChain.value}
+      chain={destinationChain}
       tokenConfig={config.destinationToken}
       destination={destination}
       onBack={onBack}

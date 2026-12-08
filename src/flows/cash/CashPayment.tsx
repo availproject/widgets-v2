@@ -1,4 +1,3 @@
-import { Icon } from "../../ui/Screen";
 import { CashArtwork } from "./CashArtwork";
 import { CashSelect } from "./CashSelect";
 import type { useCashPricing } from "./pricing";
@@ -65,9 +64,7 @@ export function CashPayment({
         <details className="nx-cash-payment-detail">
           <summary className="nx-cash-pair">
             <strong>Total fees</strong>
-            <span>
-              {formatFee(fees.total)} · View breakdown <Icon name="down" size={14} />
-            </span>
+            <span>{formatFee(fees.total)} · View breakdown</span>
           </summary>
           <dl className="nx-cash-summary">
             {(["network", "provider", "partner"] as const).map((type) => {
