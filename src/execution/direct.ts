@@ -30,7 +30,7 @@ export interface DirectOptions extends WalletContext {
   amount: bigint;
   call?: (amount: bigint, account: Address) => DirectCall;
   mode?: "exact" | "reserve-gas";
-  /** An integrator-supplied gas limit when the pending funding/allowance prevents simulation. */
+  /** An integrator-supplied gas budget when pending funding or approval prevents simulation. */
   gasLimit?: bigint;
 }
 export class DirectError extends Error {
@@ -128,28 +128,33 @@ async function planDirect(options: DirectOptions, fundingPending: boolean): Prom
       : undefined;
   const price = await feePrice(options);
   const approvalUnits = approval ? await estimate(options, approval) : 0n;
+  const gasLimit = raw.gas ?? options.gasLimit;
+  const depositBudget = gasLimit && gasLimit > 0n ? gasLimit : undefined;
+  const missingFunding = fundingPending && !native && tokenBalance < options.amount;
   let complete = true;
-  let depositUnits: bigint;
-  try {
-    depositUnits = await estimate(options, raw);
-  } catch (issue) {
-    options.signal?.throwIfAborted();
-    if (issue instanceof DirectError) throw issue;
-    const configuredLimit = raw.gas ?? options.gasLimit;
-    if (configuredLimit && configuredLimit > 0n && (fundingPending || approval))
-      depositUnits = configuredLimit;
-    else if (approval && !fundingPending) {
-      // The wallet cannot simulate a call that consumes an unconfirmed allowance.
-      // Re-estimate the deposit after approval before requesting the second signature.
-      complete = false;
-      depositUnits = 0n;
-    } else {
+  let depositUnits = 0n;
+  if (approval || missingFunding) {
+    // Simulate the deposit after settlement and approval. The wallet would revert on the old state.
+    if (depositBudget) depositUnits = depositBudget;
+    else if (fundingPending)
       throw new DirectError(
         "estimate",
-        fundingPending
-          ? "The wallet cannot estimate deposit gas before funding. The app must provide a deposit gas limit to continue."
-          : "The wallet could not simulate the deposit. Check the network and contract details.",
+        "This app needs a deposit gas budget before accepting this cash payment.",
       );
+    else complete = false;
+  } else {
+    try {
+      depositUnits = await estimate(options, raw);
+    } catch (issue) {
+      options.signal?.throwIfAborted();
+      if (issue instanceof DirectError) throw issue;
+      if (fundingPending && nativeBalance < (raw.value ?? 0n) && depositBudget)
+        depositUnits = depositBudget;
+      else
+        throw new DirectError(
+          "estimate",
+          "The wallet could not simulate the deposit. Check the network and contract details.",
+        );
     }
   }
   let requiredGas = (approvalUnits + depositUnits) * price;
