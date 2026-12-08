@@ -1,4 +1,5 @@
 @import "../../ui/deposit-editor.css";
+@import "../../ui/details-tip.css";
 
 .nx-panel.nx-input-screen {
   container-type: inline-size;
@@ -449,47 +450,13 @@
   padding: 3px 9px;
   font: 500 12px / 16px var(--nx-body-font);
 }
-.nx-spend-tip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.nx-spend-tip > button {
-  background: transparent;
-  border: 0;
-  padding: 2px;
-  color: inherit;
-  display: inline-flex;
-  align-items: center;
-}
-.nx-spend-tip-content {
-  display: grid;
-  position: absolute;
-  z-index: 2;
-  bottom: calc(100% + 5px);
-  left: -40px;
-  gap: 6px;
-  width: max-content;
-  max-width: min(195px, 65cqi);
-  overflow-wrap: anywhere;
-  text-align: start;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow:
-    0 4px 18px color-mix(in srgb, var(--ink) 14%, transparent),
-    0 0 0 1px var(--line);
-  font: 400 12px / 16px var(--nx-body-font);
-  color: var(--muted);
-}
 .nx-spend-tip-content > span {
   display: flex;
   justify-content: space-between;
   gap: 8px;
 }
 .nx-spend-fees > div:last-child .nx-spend-tip-content {
-  left: auto;
-  right: 0;
+  inset-inline: auto 0;
 }
 .nx-spend-shimmer {
   position: relative;

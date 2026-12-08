@@ -1,9 +1,9 @@
 import type { Chain, Token } from "../../api/client";
 import { AnimatedAmount } from "../../ui/AnimatedAmount";
 import { AssetLogo } from "../../ui/AssetLogo";
+import { DetailsTip } from "../../ui/DetailsTip";
 import { formatUsd } from "../portfolio-usd";
 import { displayDepositAmount } from "../quoted-deposit";
-import { DetailsTip } from "./QuoteDetails";
 
 function displayAmount(value: string) {
   const [whole, fraction = ""] = value.split(".");
