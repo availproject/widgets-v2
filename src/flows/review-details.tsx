@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { formatUnits } from "viem";
+import type { ProviderId } from "../api/types";
 import { AssetLogo } from "../ui/AssetLogo";
+import { DetailsTip } from "../ui/DetailsTip";
 import { formatUsd } from "./portfolio-usd";
 import { reviewedContract } from "./quote";
 import styles from "./review.css?inline";
@@ -16,6 +18,33 @@ const dollars = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 function compactAmount(amount: number) {
   return amount > 0 && amount < 0.01 ? "<0.01" : dollars.format(amount);
 }
+
+const providerLabels: Record<ProviderId, string> = {
+  relay: "Relay",
+  mayan: "Mayan",
+  "nexus-v2": "Nexus V2",
+};
+
+function RouteAddress({ label, address }: { label: string; address?: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className="nx-review-address">
+        {address ? (
+          <DetailsTip
+            label={`Show full ${label.toLowerCase()} address`}
+            trigger={`${address.slice(0, 6)}…${address.slice(-4)}`}
+          >
+            {address}
+          </DetailsTip>
+        ) : (
+          "—"
+        )}
+      </dd>
+    </div>
+  );
+}
+
 function Row({
   title,
   sub,
@@ -135,6 +164,7 @@ export function ReviewDetails({
   const place = appName?.trim() || output.chain;
   const swapCost = direct ? 0 : quote?.fees?.swapCostUsd;
   const target = quote && reviewedContract(quote);
+  const recipient = direct?.recipient ?? (quote && `0x${quote.rff.recipient_address.slice(-40)}`);
   const destination = `${output.amount} ${output.symbol}`;
   return (
     <div className="nx-review" data-receipt={receipt || undefined}>
@@ -246,24 +276,15 @@ export function ReviewDetails({
           <dl className="nx-review-extra">
             <div>
               <dt>Route</dt>
-              <dd>{quote?.provider ?? "Direct deposit"}</dd>
-            </div>
-            <div>
-              <dt>Recipient</dt>
               <dd>
-                {direct?.recipient ?? (quote && `0x${quote.rff.recipient_address.slice(-40)}`)}
+                {quote ? (providerLabels[quote.provider] ?? quote.provider) : "Direct Deposit"}
               </dd>
             </div>
+            <RouteAddress label="Recipient" address={recipient} />
             {target && (
               <>
-                <div>
-                  <dt>Deposit contract</dt>
-                  <dd>{target.contract}</dd>
-                </div>
-                <div>
-                  <dt>Beneficiary</dt>
-                  <dd>{target.beneficiary}</dd>
-                </div>
+                <RouteAddress label="Deposit contract" address={target.contract} />
+                <RouteAddress label="Beneficiary" address={target.beneficiary} />
               </>
             )}
           </dl>
