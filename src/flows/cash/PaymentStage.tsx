@@ -29,11 +29,11 @@ export interface StageProps {
   onDiscard: () => void;
 }
 const progressText = {
-  AWAITING_USER: "Open the provider to complete your purchase.",
-  ACTION_REQUIRED: "Your provider needs more information. Reopen the payment to continue.",
+  AWAITING_USER: "Complete the purchase in the provider tab.",
+  ACTION_REQUIRED: "Your provider needs more information.",
   PROCESSING: "The provider is processing your payment.",
-  SETTLING: "The provider is transferring the tokens to your wallet.",
-  SETTLED: "Your payment provider reported settlement.",
+  SETTLING: "Tokens are on their way to your wallet.",
+  SETTLED: "Your provider confirmed the purchase.",
 } as const;
 const terminal = { FAILED: "failed", CANCELLED: "cancelled", REFUNDED: "refunded" } as const;
 export function PaymentStage({
@@ -108,9 +108,7 @@ export function PaymentStage({
       id: "purchase",
       label: "Pay your provider",
       status: !state || paying ? "active" : "complete",
-      description: !state
-        ? "Checking the payment session…"
-        : progressText[state as keyof typeof progressText],
+      description: !state ? "Checking payment…" : progressText[state as keyof typeof progressText],
     },
     {
       id: "receive",
@@ -220,22 +218,24 @@ export function PaymentStage({
             )}
           </div>
         )}
-        <div className="nx-actions">
-          {paying && !checkout && (
-            <p className="nx-feedback" role="status">
-              The provider has not supplied a checkout link. Keep this payment open or check again
-              later.
-            </p>
-          )}
-          {paying && checkout && (
-            <ExternalLink
-              link={{
-                href: checkout,
-                label:
-                  state === "ACTION_REQUIRED" ? "Continue with provider" : "Open payment provider",
-              }}
-            />
-          )}
+        <div className={error || settled ? "nx-actions" : undefined}>
+          {paying &&
+            (checkout ? (
+              <ExternalLink
+                className="nx-primary"
+                link={{
+                  href: checkout,
+                  label:
+                    state === "ACTION_REQUIRED"
+                      ? "Continue with provider"
+                      : "Open payment provider",
+                }}
+              />
+            ) : (
+              <p className="nx-feedback" role="status">
+                Waiting for the provider link…
+              </p>
+            ))}
           {canRecover && (
             <button type="button" className="nx-primary" onClick={onRecover}>
               Recover this payment session
@@ -245,8 +245,8 @@ export function PaymentStage({
             <details>
               <summary>Unable to recover?</summary>
               <p>
-                Check your provider’s activity using reference {payment.key}. Clear this local
-                attempt only after confirming the purchase did not go through.
+                Check reference {payment.key} with your provider. Clear this attempt only if the
+                purchase did not go through.
               </p>
               <label>
                 <input
@@ -279,7 +279,7 @@ export function PaymentStage({
           )}
           {error && payment.sessionId && !settled && (
             <button type="button" className="nx-secondary" disabled={busy} onClick={onRetry}>
-              Check payment status again
+              Check payment status
             </button>
           )}
         </div>
