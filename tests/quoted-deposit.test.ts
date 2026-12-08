@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import type { Quote } from "../src/api/types";
-import { displayDepositAmount, quotedDepositUsd } from "../src/flows/quoted-deposit";
+import {
+  displayDepositAmount,
+  hasHighPriceImpact,
+  quotedDepositUsd,
+} from "../src/flows/quoted-deposit";
 import { reviewValues } from "../src/flows/review-values";
 import type { FundingCatalog } from "../src/flows/useFundingCatalog";
 
@@ -32,4 +36,35 @@ it("rounds decimal strings without converting token amounts to floating point", 
   expect(displayDepositAmount("9007199254740993.45675")).toBe("9007199254740993.4568");
   expect(displayDepositAmount("1.99999")).toBe("2.00");
   expect(displayDepositAmount("0.000001")).toBe("<0.0001");
+});
+
+it.each([
+  { received: "85", expected: false },
+  { received: "81", expected: false },
+  { received: "80.999999", expected: true },
+  { received: "", expected: false },
+])(
+  "checks the fee-adjusted 10% boundary with a receive value of $received",
+  ({ received, expected }) => {
+    const impactQuote = {
+      ...quote,
+      input: [{ totalRequiredUsd: "55" }, { totalRequiredUsd: "45" }],
+      minAmountOutUsd: received,
+      fees: { depositUsd: "2", fulfillmentUsd: "8", protocolUsd: "3", solverUsd: "5" },
+    } as Quote;
+    expect(hasHighPriceImpact(impactQuote)).toBe(expected);
+  },
+);
+
+it("leaves the warning hidden when fees are unknown or cover the entire spend", () => {
+  const impactQuote = {
+    ...quote,
+    input: [{ totalRequiredUsd: "10" }],
+    minAmountOutUsd: "0",
+    fees: { depositUsd: "2", fulfillmentUsd: "8" },
+  } as Quote;
+  expect(hasHighPriceImpact(impactQuote)).toBe(false);
+  expect(
+    hasHighPriceImpact({ ...impactQuote, fees: { ...impactQuote.fees, fulfillmentUsd: "" } }),
+  ).toBe(false);
 });
