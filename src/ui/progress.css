@@ -36,6 +36,9 @@
   line-height: 20px;
   font-weight: 500;
 }
+.nx-progress .nx-copy {
+  overflow-wrap: anywhere;
+}
 .nx-progress .nx-copy small {
   font-size: 14px;
   line-height: 18px;
@@ -53,16 +56,24 @@
   }
 }
 
-.nx-progress-panel {
-  padding: 8px;
+.nx-progress-summary {
+  display: grid;
+  gap: 12px;
 }
-.nx-progress-panel .nx-header {
-  margin-block-end: 8px;
-  padding: 12px;
+.nx-progress-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin-block-start: 16px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
 }
-.nx-progress {
-  padding: 10px 16px;
+.nx-step-toggle {
+  margin-block-start: 4px;
+  padding: 4px;
+  background-clip: content-box;
 }
-.nx-progress-panel .nx-actions {
-  margin: 4px;
+.nx-step-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }

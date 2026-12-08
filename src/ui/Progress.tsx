@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ProgressArtwork } from "./ProgressArtwork";
 import styles from "./progress.css?inline";
 import { type ExplorerLink, ExternalLink, Icon, ScreenHeader } from "./Screen";
@@ -37,38 +37,23 @@ export function Progress({
 }) {
   const current = steps.find((step) => step.status === "error" || step.status === "active");
   const [expanded, setExpanded] = useState(false);
+  const stepsId = useId();
   const focused = current ?? steps.find((s) => s.status === "pending") ?? steps[steps.length - 1];
   const visible = spend && !expanded && focused ? [focused] : steps;
   return (
     <section className="nx-panel nx-progress-panel">
       <style>{styles}</style>
-      {spend ? (
-        <h2 className="nx-sr">Depositing…</h2>
-      ) : (
-        <ScreenHeader title={title} onBack={onBack} action={action} />
-      )}
+      <ScreenHeader title={title} onBack={onBack} action={action} />
       <p role="status" className="nx-sr">
         {current ? `${current.label}. ${statusLabels[current.status]}.` : "Progress updated."}
       </p>
-      <div className={spend ? "nx-progress-card" : undefined}>
-        {spend && action && <div className="nx-journey-action">{action}</div>}
+      <div className="nx-progress-summary">
         {summary}
         <ProgressArtwork />
         {spend}
       </div>
-      <div className={spend ? "nx-progress-steps" : undefined}>
-        {spend && steps.length > 1 && (
-          <button
-            type="button"
-            className="nx-step-toggle"
-            onClick={() => setExpanded(!expanded)}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Collapse deposit steps" : "Expand deposit steps"}
-          >
-            ⌄
-          </button>
-        )}
-        <ol className="nx-list nx-progress" aria-label="Transaction steps">
+      <div className="nx-progress-steps">
+        <ol id={stepsId} className="nx-list nx-progress" aria-label="Transaction steps">
           {visible.map((step) => (
             <li
               key={step.id}
@@ -92,6 +77,18 @@ export function Progress({
             </li>
           ))}
         </ol>
+        {spend && steps.length > 1 && (
+          <button
+            type="button"
+            className="nx-icon nx-step-toggle"
+            onClick={() => setExpanded((value) => !value)}
+            aria-controls={stepsId}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Collapse deposit steps" : "Expand deposit steps"}
+          >
+            <Icon name="down" size={16} />
+          </button>
+        )}
       </div>
       {onRetry && (
         <div className="nx-actions">
