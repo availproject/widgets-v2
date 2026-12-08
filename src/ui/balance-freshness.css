@@ -26,11 +26,8 @@
   color: var(--accent-text);
   background: transparent;
 }
-.nx-refresh-balances:hover:enabled {
+.nx-refresh-balances:hover {
   background: var(--fill);
-}
-.nx-refresh-balances:disabled {
-  color: var(--muted);
 }
 
 .nx-balance-freshness[data-fresh="true"] {
