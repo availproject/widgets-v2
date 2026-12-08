@@ -1,234 +1,265 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import type { Chain } from "../../api/client";
+import type { DepositDestinationToken } from "../../config";
+import { AssetLogo } from "../../ui/AssetLogo";
 import { DepositAmountInput } from "../../ui/DepositAmountInput";
-import { ScreenHeader } from "../../ui/Screen";
+import { Icon, ScreenHeader } from "../../ui/Screen";
 import type { DepositFlowProps } from "../types";
-import type { CashAsset, CashClient, CashRequest } from "./api";
+import type { CashClient, CashQuote, Selection } from "./api";
+import { CashPayment } from "./CashPayment";
 import { CashSelect } from "./CashSelect";
 import styles from "./cash.css?inline";
-import { useRequest } from "./useRequest";
+import { useCashPricing } from "./pricing";
 
-export type Selection = { request: CashRequest; asset: CashAsset };
-interface FormProps extends Pick<DepositFlowProps, "account" | "onBack"> {
+interface FormProps extends Pick<DepositFlowProps, "account" | "onBack" | "onClose"> {
   api: CashClient;
+  chain?: Chain;
+  tokenConfig?: DepositDestinationToken;
   destination: NonNullable<DepositFlowProps["config"]["destination"]>;
-  draft?: CashRequest;
-  onReview: (selection: Selection) => void;
+  busy: boolean;
+  error?: string;
+  onStart: (selection: Selection, quote: CashQuote) => void;
 }
-export function CashForm({ api, destination, account, draft, onBack, onReview }: FormProps) {
-  const [country, setCountry] = useState(draft?.countryCode ?? "");
-  const [chosenCurrency, setCurrency] = useState(draft?.sourceCurrencyCode ?? "");
-  const [chosenMethod, setMethod] = useState(draft?.paymentMethodType ?? "");
-  const [amount, setAmount] = useState(draft?.sourceAmount ?? "");
-  const options = useRequest(
-    useMemo(() => (signal: AbortSignal) => api.options(country, signal), [api, country]),
-  );
-  const currencies = options.value?.selection?.fiatCurrencies ?? [];
-  const currency = currencies.includes(chosenCurrency)
-    ? chosenCurrency
-    : (options.value?.selection?.defaultFiat ?? currencies[0] ?? "");
-  const asset = options.value?.selection?.cryptoCurrencies.find(
-    (item) =>
-      item.chainId === `EVM_${destination.chainId}` &&
-      item.token.toLowerCase() === destination.token.toLowerCase(),
-  );
-  const routes = useRequest(
-    useMemo(
-      () =>
-        asset && currency
-          ? (signal: AbortSignal) =>
-              api.routes(
-                {
-                  countryCode: country,
-                  sourceCurrencyCode: currency,
-                  destinationChainId: asset.chainId,
-                  destinationToken: asset.token,
-                },
-                signal,
-              )
-          : undefined,
-      [api, asset, country, currency],
-    ),
-  );
-  const methods = [
-    ...new Map(
-      routes.value?.routes.flatMap((route) =>
-        route.paymentMethods.map((method) => [method.method, method] as const),
-      ),
-    ).values(),
-  ];
-  const method = methods.find((item) => item.method === chosenMethod) ?? methods[0];
-  const valid = /^(?:0|[1-9]\d{0,10})(?:\.\d{1,4})?$/.test(amount) && Number(amount) > 0;
-  const request = useMemo<CashRequest | undefined>(() => {
-    if (!asset || !method || !country || !currency || !valid) return;
-    return {
-      countryCode: country,
-      sourceAmount: amount,
-      sourceCurrencyCode: currency,
-      walletAddress: account,
-      paymentMethodType: method.method,
-      destination: { chainId: asset.chainId, token: asset.token },
-    };
-  }, [asset, method, country, currency, valid, amount, account]);
-  const estimate = useRequest(
-    useMemo(
-      () => (request ? (signal: AbortSignal) => api.quotes(request, signal) : undefined),
-      [api, request],
-    ),
-    350,
-  );
-  const offer = estimate.value?.quotes[0];
-  const error = options.error ?? routes.error;
+
+function fiat(value: string, currency: string) {
+  try {
+    const amount = Number(value);
+    if (value && Number.isFinite(amount)) {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 4,
+      }).format(amount);
+    }
+  } catch {
+    // Use the provided code if the browser can't format this currency.
+  }
+  return `${value} ${currency}`;
+}
+
+export function CashForm({
+  api,
+  account,
+  chain,
+  tokenConfig,
+  destination,
+  busy,
+  error,
+  onBack,
+  onClose,
+  onStart,
+}: FormProps) {
+  const [country, setCountry] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [method, setMethod] = useState("");
+  const [partner, setPartner] = useState("");
+  const [amount, setAmount] = useState("");
+  const chainId = `EVM_${destination.chainId}`;
+  const token = destination.token;
+  const prices = useCashPricing({
+    api,
+    account,
+    chainId,
+    token,
+    country,
+    currency,
+    amount,
+    method,
+    partner,
+  });
+  const asset = prices.asset;
+  const suffix = asset?.chainCode && `_${asset.chainCode}`;
+  const tokenCode =
+    suffix && asset?.currencyCode.endsWith(suffix)
+      ? asset.currencyCode.slice(0, -suffix.length)
+      : asset?.currencyCode;
+  const symbol = tokenConfig?.symbol ?? tokenCode;
+  const quote = prices.quote;
+  const countryDetails = prices.countries.find((item) => item.countryCode === prices.country);
+  const limits = prices.method?.limits;
+  const hasLimits = limits?.currencyCode === prices.currency && (limits?.min || limits?.max);
+  const currencyLogo = (code: string) =>
+    prices.fiatMetadata.find((item) => item.currencyCode === code)?.symbolUrl ||
+    (code === prices.currency ? countryDetails?.flagUrl : undefined) ||
+    undefined;
+  const fieldError = prices.broken?.error ?? prices.estimate.error ?? error;
+  const noPrice = Boolean(prices.estimate.value && !quote);
+  const outsideLimits = prices.estimate.code === "ONRAMP_AMOUNT_OUT_OF_RANGE";
+  const hasFields = Boolean(prices.country && prices.currency);
   return (
-    <section className="nx-panel nx-cash-panel">
+    <section className="nx-panel nx-cash-panel nx-cash-editor">
       <style>{styles}</style>
       <ScreenHeader
         title="Deposit with cash"
-        description="Buy the deposit token, then confirm the deposit in your wallet."
-        onBack={onBack}
-      />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (asset && request && offer) onReview({ asset, request });
-        }}
-      >
-        <div className="nx-cash-fields">
-          <div className="nx-cash-field">
-            Country or region
+        onBack={busy ? undefined : onBack}
+        action={
+          <div className="nx-cash-header-actions">
             <CashSelect
               title="Country or region"
-              value={country}
-              searchable
-              placeholder="Select your country"
-              choices={
-                options.value?.countries.map((item) => ({
-                  value: item.countryCode,
-                  label: item.name,
-                })) ?? []
-              }
+              value={prices.country}
+              placeholder={prices.loading ? "Detecting…" : "Select country"}
+              variant="flag"
+              disabled={busy}
+              choices={prices.countries.map((item) => ({
+                value: item.countryCode,
+                label: item.name,
+                icon: <AssetLogo label={item.countryCode} url={item.flagUrl ?? undefined} />,
+              }))}
               onSelect={(value) => {
                 setCountry(value);
                 setCurrency("");
                 setMethod("");
+                setPartner("");
               }}
             />
+            {onClose && !busy && (
+              <button type="button" className="nx-icon" aria-label="Close" onClick={onClose}>
+                <Icon name="close" size={16} />
+              </button>
+            )}
           </div>
-          {currency && (
-            <div className="nx-cash-card">
-              <span className="nx-cash-label">You Pay</span>
-              <div className="nx-cash-money">
-                <DepositAmountInput
-                  aria-label={`Amount in ${currency}`}
-                  autoComplete="off"
-                  disabled={!method}
-                  inputMode="decimal"
-                  onChange={setAmount}
-                  placeholder="0.00"
-                  value={amount}
-                />
-                <div className="nx-cash-currency">
-                  <CashSelect
-                    title="Pay with"
-                    value={currency}
-                    searchable
-                    choices={currencies.map((item) => ({ value: item, label: item }))}
-                    onSelect={(value) => {
-                      setCurrency(value);
-                      setMethod("");
-                    }}
-                  />
-                </div>
-              </div>
-              {asset && (
-                <div className="nx-cash-receive" aria-live="polite" aria-busy={estimate.loading}>
-                  <span className="nx-cash-label">Estimated receive</span>
-                  <p className="nx-cash-value">
-                    {estimate.loading ? (
-                      <span
-                        className="nx-cash-quote-loading"
-                        role="status"
-                        aria-label="Getting live prices"
-                      >
-                        …
-                      </span>
-                    ) : (
-                      (offer?.destinationAmount ?? "—")
-                    )}{" "}
-                    <small>{asset.currencyCode}</small>
-                  </p>
-                  {offer && (
-                    <dl className="nx-cash-summary">
-                      <div>
-                        <dt>Fees</dt>
-                        <dd>
-                          {offer.fees.total} {offer.sourceCurrencyCode}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Payment partner</dt>
-                        <dd>{offer.provider}</dd>
-                      </div>
-                    </dl>
-                  )}
-                  {estimate.value && !offer && (
-                    <p className="nx-feedback">
-                      No provider can complete this payment. Try another amount or method.
-                    </p>
-                  )}
-                  {estimate.error && (
-                    <div className="nx-feedback" role="alert">
-                      {estimate.error}
-                      <button type="button" className="nx-secondary" onClick={estimate.retry}>
-                        Refresh prices
-                      </button>
-                    </div>
-                  )}
-                </div>
+        }
+      />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (asset && prices.request && quote && !busy)
+            onStart({ asset, request: prices.request }, quote);
+        }}
+      >
+        <div className="nx-cash-amounts nx-cash-card">
+          <div className="nx-cash-money">
+            <div className="nx-cash-amount-copy">
+              <span className="nx-cash-label">You pay</span>
+              <DepositAmountInput
+                aria-label={prices.currency ? `Amount in ${prices.currency}` : "Amount to pay"}
+                disabled={!hasFields || prices.missingAsset || busy}
+                onChange={setAmount}
+                placeholder="0"
+                value={amount}
+              />
+              {prices.currency && (
+                <span className="nx-muted">
+                  {prices.request
+                    ? fiat(quote?.sourceAmount ?? amount, prices.currency)
+                    : (prices.fiatMetadata.find((item) => item.currencyCode === prices.currency)
+                        ?.name ?? prices.currency)}
+                </span>
               )}
             </div>
-          )}
-          {method && (
-            <div className="nx-cash-field">
-              Payment method
+            {hasFields && (
               <CashSelect
-                title="Payment method"
-                value={method.method}
-                choices={methods.map((item) => ({ value: item.method, label: item.name }))}
-                onSelect={setMethod}
+                title="Select currency"
+                value={prices.currency}
+                variant="currency"
+                disabled={busy || prices.currencies.length < 2}
+                choices={prices.currencies.map((item) => ({
+                  value: item,
+                  label: item,
+                  icon: <AssetLogo label={item} url={currencyLogo(item)} />,
+                }))}
+                onSelect={(value) => {
+                  setCurrency(value);
+                  setMethod("");
+                  setPartner("");
+                }}
               />
-            </div>
+            )}
+          </div>
+          {hasLimits && (
+            <p className="nx-cash-limits">
+              <Icon name="alert" size={14} />
+              <span>
+                Limits{limits.min && ` · Min ${fiat(limits.min, prices.currency)}`}
+                {limits.max && ` · Max ${fiat(limits.max, prices.currency)}`}
+              </span>
+            </p>
           )}
+          <div
+            className="nx-cash-money nx-cash-receive"
+            aria-live="polite"
+            aria-busy={prices.estimate.loading}
+          >
+            <div className="nx-cash-amount-copy">
+              <span className="nx-cash-label">Receive</span>
+              <p className="nx-cash-value" data-empty={!quote}>
+                {prices.estimate.loading ? "…" : (quote?.destinationAmount ?? "0")}
+              </p>
+              {chain && <small className="nx-muted">{chain.name}</small>}
+            </div>
+            {symbol && (
+              <span className="nx-cash-token">
+                <span className="nx-cash-token-logos">
+                  <AssetLogo
+                    label={symbol}
+                    url={tokenConfig?.logo ?? asset?.symbolUrl ?? undefined}
+                  />
+                  {chain?.logo && (
+                    <span className="nx-cash-chain">
+                      <AssetLogo label={chain.name} url={chain.logo} />
+                    </span>
+                  )}
+                </span>
+                {symbol}
+              </span>
+            )}
+          </div>
         </div>
-        {(options.loading || routes.loading) && (
-          <p className="nx-feedback nx-muted" role="status">
-            Checking available payment options…
-          </p>
-        )}
-        {!error && options.value?.selection && !asset && (
-          <p className="nx-feedback">
-            This token is unavailable for cash purchases in your country.
-          </p>
-        )}
-        {!error && routes.value && !method && (
-          <p className="nx-feedback">No payment methods are available for this currency.</p>
-        )}
-        {error && (
-          <div className="nx-feedback" role="alert">
-            {error}
-            <button
-              type="button"
-              className="nx-secondary"
-              onClick={options.error ? options.retry : routes.retry}
-            >
-              Retry payment options
-            </button>
+        <CashPayment
+          prices={prices}
+          busy={busy}
+          formatFee={(value) => fiat(value, prices.currency)}
+          onMethod={(value) => {
+            setMethod(value);
+            setPartner("");
+          }}
+          onPartner={setPartner}
+        />
+        {fieldError && (
+          <div className="nx-cash-feedback" role="alert">
+            <p>{fieldError}</p>
+            {outsideLimits && <p>Change the amount or choose another payment method or partner.</p>}
+            {prices.broken && (
+              <button className="nx-link" type="button" onClick={prices.broken.retry}>
+                Retry payment options
+              </button>
+            )}
+            {prices.estimate.error && !outsideLimits && (
+              <button className="nx-link" type="button" onClick={prices.estimate.retry}>
+                Refresh prices
+              </button>
+            )}
           </div>
         )}
-        <div className="nx-actions">
-          <button className="nx-primary" type="submit" disabled={!offer}>
-            Review payment
-          </button>
-        </div>
+        {!fieldError && (prices.missingAsset || prices.missingRoutes || noPrice) && (
+          <p className="nx-cash-feedback" role="status">
+            {prices.missingAsset
+              ? "This token is unavailable for cash purchases in your country."
+              : prices.missingRoutes
+                ? "No payment methods are available for this currency."
+                : "No quote is available. Try another amount, payment method, or partner."}
+          </p>
+        )}
+        <button className="nx-primary" type="submit" disabled={!quote || busy}>
+          {busy
+            ? "Opening payment provider…"
+            : prices.loading && !hasFields
+              ? "Checking payment options…"
+              : prices.estimate.loading
+                ? "Fetching prices…"
+                : quote
+                  ? `Pay ${fiat(quote.sourceAmount, prices.currency)}`
+                  : !prices.country
+                    ? "Select country"
+                    : noPrice ||
+                        prices.estimate.error ||
+                        prices.missingAsset ||
+                        prices.missingRoutes
+                      ? "Payment unavailable"
+                      : "Enter amount"}
+          {quote && !busy && <Icon name="external" size={16} />}
+        </button>
       </form>
     </section>
   );

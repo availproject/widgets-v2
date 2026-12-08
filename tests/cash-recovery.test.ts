@@ -93,12 +93,10 @@ it("checks the host's token-unit limit before creating a cash checkout", async (
     walletAddress: account,
     destination: { chainId: asset.chainId, token: asset.token },
   };
-  let attempt: Promise<void> = Promise.resolve();
   const actions = paymentActions({
     account,
     api,
     destination: { chainId: 8453, token: account, recipient: account },
-    selection: { request, asset },
     config: { validation: { minAmount: "5" } },
     store: { read: () => undefined, save: vi.fn(), clear: vi.fn() },
     persist: vi.fn(),
@@ -106,19 +104,26 @@ it("checks the host's token-unit limit before creating a cash checkout", async (
     onAction: vi.fn(),
     setStep: vi.fn(),
     setPreview: vi.fn(),
-    direct: vi.fn(),
-    perform: (_stage, run) => {
-      attempt = run(new AbortController().signal);
-      return attempt;
+    direct: (amount) => ({
+      account,
+      provider: { request: async () => [account] },
+      recipient: account,
+      token: account,
+      chainId: 8453,
+      amount,
+    }),
+    perform: (_stage, run) => run(new AbortController().signal),
+  });
+  const attempt = actions.start(
+    { request, asset },
+    {
+      ...request,
+      provider: "fixture",
+      destinationAmount: "4",
+      destinationCurrencyCode: asset.currencyCode,
+      fees: { total: "1" },
     },
-  });
-  actions.start({
-    ...request,
-    provider: "fixture",
-    destinationAmount: "4",
-    destinationCurrencyCode: asset.currencyCode,
-    fees: { total: "1" },
-  });
+  );
   await expect(attempt).rejects.toThrow(/at least 5/);
   expect(create).not.toHaveBeenCalled();
 });

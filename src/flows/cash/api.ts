@@ -7,19 +7,34 @@ export interface CashAsset {
   currencyCode: string;
   name: string;
   decimals: number;
+  chainCode?: string;
+  symbolUrl?: string | null;
+}
+export interface PaymentLogo {
+  light?: string | null;
+  dark?: string | null;
+  lightShort?: string | null;
+  darkShort?: string | null;
 }
 export interface Options {
-  countries: { countryCode: string; name: string }[];
+  countries: { countryCode: string; name: string; flagUrl?: string | null }[];
+  providers?: { provider: string; name: string; logo?: PaymentLogo | null }[];
   selection: {
     defaultFiat: string | null;
     fiatCurrencies: string[];
+    fiatCurrencyMetadata?: { currencyCode: string; name: string; symbolUrl?: string | null }[];
     cryptoCurrencies: CashAsset[];
   } | null;
 }
 export interface PaymentMethod {
   method: string;
   name: string;
+  logo?: PaymentLogo | null;
   limits: { min: string; max: string; currencyCode: string };
+}
+export interface CashRoute {
+  provider: string;
+  paymentMethods: PaymentMethod[];
 }
 export interface CashRequest {
   countryCode: string;
@@ -37,8 +52,9 @@ export interface CashQuote {
   destinationCurrencyCode: string;
   paymentMethodType: string;
   destination: CashRequest["destination"];
-  fees: { total: string };
+  fees: { total: string; network?: string; provider?: string; partner?: string };
 }
+export type Selection = { request: CashRequest; asset: CashAsset };
 export type SessionBody = CashRequest & { provider: string; returnUrl: string };
 export interface CashSession {
   sessionId: string;
@@ -113,13 +129,7 @@ export function createCashClient(baseUrl = mainnetMiddleware, clientSource = "ne
         country ? { countryCode: country } : {},
       ),
     routes: (query: Record<string, string>, signal: AbortSignal) =>
-      request<{ routes: { provider: string; paymentMethods: PaymentMethod[] }[] }>(
-        "routes",
-        signal,
-        undefined,
-        undefined,
-        query,
-      ),
+      request<{ routes: CashRoute[] }>("routes", signal, undefined, undefined, query),
     quotes: (body: CashRequest, signal: AbortSignal) =>
       request<{ quotes: CashQuote[] }>("quote", signal, body),
     create: (body: SessionBody, key: string, signal: AbortSignal) =>
