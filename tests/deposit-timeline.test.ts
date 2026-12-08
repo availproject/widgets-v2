@@ -1,11 +1,19 @@
 import { expect, it } from "vitest";
 import type { Quote } from "../src/api/types";
-import { eventStep, pendingSteps, updateStep } from "../src/flows/deposit-timeline";
+import {
+  depositConfirmationStep,
+  eventStep,
+  pendingSteps,
+  updateStep,
+} from "../src/flows/deposit-timeline";
 
 it("tracks separate approvals and permits on the same chain and updates the original submit row", () => {
   const token = `0x${"ab".repeat(20)}`;
   const quote = {
-    input: [{ chainId: "EVM_1", tokenAddress: token, tokenSymbol: "USDC" }],
+    input: [
+      { chainId: "EVM_1", tokenAddress: token, tokenSymbol: "USDT" },
+      { chainId: "EVM_10", tokenAddress: token, tokenSymbol: "USDC" },
+    ],
     allowances: [
       { deficit: "2", authorizationType: "approval" },
       { deficit: "0" },
@@ -20,7 +28,8 @@ it("tracks separate approvals and permits on the same chain and updates the orig
     },
     nativeTransactions: [{ sourceIndex: 4 }],
   } as unknown as Quote;
-  const plan = pendingSteps(quote);
+  const confirmation = depositConfirmationStep("USDC", "Aave");
+  const plan = pendingSteps(quote, confirmation);
   expect(plan.map((s) => s.id)).toEqual([
     "approval-0",
     "approval-2",
@@ -31,7 +40,9 @@ it("tracks separate approvals and permits on the same chain and updates the orig
     "submit",
     "status",
   ]);
-  expect(plan.find((s) => s.id === "permit-1")?.label).toBe("Sign USDC spending permission");
+  expect(plan.find((s) => s.id === "permit-1")?.label).toBe("Sign USDT spending permission");
+  expect(plan.find((s) => s.id === "permit-2")?.label).toBe("Sign USDC spending permission");
+  expect(plan.at(-1)).toBe(confirmation);
   const waiting = updateStep(
     plan,
     eventStep({ kind: "submit", label: "Submit the signed deposit", state: "waiting" }),
@@ -42,7 +53,19 @@ it("tracks separate approvals and permits on the same chain and updates the orig
   );
   expect(done.map((s) => s.id)).toEqual(plan.map((s) => s.id));
   expect(done.find((s) => s.id === "submit")?.status).toBe("complete");
+  expect(updateStep(done, { ...confirmation, status: "active" }).at(-1)).toEqual({
+    id: "status",
+    label: "Depositing USDC to Aave",
+    description: "Waiting for deposit confirmation",
+    status: "active",
+  });
 });
+
+it("omits the destination app when the host does not name it", () => {
+  expect(depositConfirmationStep("USDC", " ").label).toBe("Depositing USDC");
+  expect(depositConfirmationStep().label).toBe("Depositing");
+});
+
 it("inserts the direct approval discovered by the wallet before the destination transfer", () => {
   const discovered = eventStep({
     id: "approval",

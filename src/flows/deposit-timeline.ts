@@ -3,7 +3,22 @@ import { signatureStep } from "../execution/quote-signatures";
 import type { ExecutionStep } from "../execution/wallet";
 import type { ProgressStep } from "../ui/Progress";
 
-export function pendingSteps(quote?: Quote): ProgressStep[] {
+export function depositConfirmationStep(tokenSymbol?: string, appName?: string): ProgressStep {
+  const token = tokenSymbol?.trim();
+  const app = appName?.trim();
+  const deposit = token ? `Depositing ${token}` : "Depositing";
+  return {
+    id: "status",
+    label: app ? `${deposit} to ${app}` : deposit,
+    status: "pending",
+    description: "Waiting for deposit confirmation",
+  };
+}
+
+export function pendingSteps(
+  quote?: Quote,
+  confirmation = depositConfirmationStep(),
+): ProgressStep[] {
   const steps: ProgressStep[] = [];
   const add = (id: string, label: string) => steps.push({ id, label, status: "pending" });
   if (!quote) {
@@ -20,7 +35,7 @@ export function pendingSteps(quote?: Quote): ProgressStep[] {
   });
   for (const s of quote.nativeTransactions) add(`native-${s.sourceIndex}`, "Deposit native token");
   add("submit", "Submit deposit");
-  add("status", "Tracking deposit");
+  steps.push(confirmation);
   return steps;
 }
 export function updateStep(list: ProgressStep[], step: ProgressStep) {

@@ -14,7 +14,7 @@ import { Progress, type ProgressStep } from "../ui/Progress";
 import { Result } from "../ui/Result";
 import { HistoryButton } from "../ui/Screen";
 import { activityFlow as Activity } from "./activity-entry";
-import { eventStep, pendingSteps, updateStep } from "./deposit-timeline";
+import { depositConfirmationStep, eventStep, pendingSteps, updateStep } from "./deposit-timeline";
 import { ReceiptReference } from "./ReceiptReference";
 import { ReviewAmount } from "./ReviewAmount";
 import { ReviewForm } from "./ReviewForm";
@@ -100,6 +100,10 @@ export function DepositReview({
     let submitStarted = false;
     let payment: Awaited<ReturnType<typeof executeDirectReceipt>> | undefined;
     const journal = quote ? activeIntentJournal(config, account) : undefined;
+    const confirmation = depositConfirmationStep(
+      catalog?.token.symbol ?? config.destinationToken?.symbol,
+      config.appearance?.appName,
+    );
     const onStep = (event: ExecutionStep) => {
       if (quote) journal?.step(quote.quoteId, event);
       if (signal.aborted) return;
@@ -115,7 +119,7 @@ export function DepositReview({
     try {
       if (!trackOnly) {
         started.current = Date.now();
-        setSteps(pendingSteps(quote));
+        setSteps(pendingSteps(quote, confirmation));
       }
       if (!tracking) onAction("deposit.started");
       if (direct) {
@@ -141,20 +145,13 @@ export function DepositReview({
           tracking = submitted.quoteId;
           onAction("intent.submitted");
         }
+        if (signal.aborted) return;
+        setSteps((list) => updateStep(list, { ...confirmation, status: "active" }));
         const status = await trackIntent(
           client,
           tracking,
-          (s) => {
-            if (signal.aborted) return;
-            onAction("status.updated");
-            setSteps((list) =>
-              updateStep(list, {
-                id: "status",
-                label: "Tracking deposit",
-                description: s.substatus || s.status,
-                status: "active",
-              }),
-            );
+          () => {
+            if (!signal.aborted) onAction("status.updated");
           },
           signal,
         );
