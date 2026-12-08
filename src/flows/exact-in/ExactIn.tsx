@@ -34,7 +34,7 @@ export default function ExactIn(props: DepositFlowProps) {
     <SpendEditor
       props={props}
       catalog={catalog}
-      balanceIssue={Boolean(balanceStatus.error || balanceStatus.partial || balanceStatus.stale)}
+      balanceIssue={Boolean(balanceStatus.error || balanceStatus.partial)}
       firstSource={firstSource}
       onChooseFirst={() => setFirstSource(undefined)}
       freshness={
