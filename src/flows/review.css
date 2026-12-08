@@ -218,33 +218,6 @@
   .nx-review-page .nx-review-route > summary::after {
     transition: transform 180ms ease-out;
   }
-  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-    .nx-review-page details::details-content {
-      interpolate-size: allow-keywords;
-      contain: layout;
-      block-size: 0;
-      overflow: clip;
-      transition:
-        block-size 220ms cubic-bezier(0.23, 1, 0.32, 1),
-        content-visibility 220ms allow-discrete,
-        overflow 0s allow-discrete;
-    }
-    .nx-review-page details[open]::details-content {
-      block-size: auto;
-      overflow: visible;
-      transition-delay: 0s, 0s, 220ms;
-    }
-  }
-  @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
-    .nx-review-page details[open] > .nx-review-extra {
-      animation: nx-review-details-in 160ms ease-out both;
-    }
-  }
-}
-@keyframes nx-review-details-in {
-  from {
-    opacity: 0;
-  }
 }
 .nx-review-page > p {
   padding-inline: 12px;

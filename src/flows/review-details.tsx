@@ -84,7 +84,7 @@ function Row({
     </>
   );
   return children ? (
-    <details className="nx-review-disclosure">
+    <details className="nx-review-disclosure nx-disclosure">
       <summary className="nx-review-row">{row}</summary>
       <div className="nx-review-extra">{children}</div>
     </details>
@@ -271,7 +271,7 @@ export function ReviewDetails({
         />
       )}
       {!receipt && (
-        <details className="nx-review-route">
+        <details className="nx-review-route nx-disclosure">
           <summary>Route details</summary>
           <dl className="nx-review-extra">
             <div>
