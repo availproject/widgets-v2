@@ -128,8 +128,18 @@ export function createCashClient(baseUrl = mainnetMiddleware, clientSource = "ne
         undefined,
         country ? { countryCode: country } : {},
       ),
-    routes: (query: Record<string, string>, signal: AbortSignal) =>
-      request<{ routes: CashRoute[] }>("routes", signal, undefined, undefined, query),
+    routes: (
+      countryCode: string,
+      sourceCurrencyCode: string,
+      asset: CashAsset,
+      signal: AbortSignal,
+    ) =>
+      request<{ routes: CashRoute[] }>("routes", signal, undefined, undefined, {
+        countryCode,
+        sourceCurrencyCode,
+        destinationChainId: asset.chainId,
+        destinationToken: asset.token,
+      }),
     quotes: (body: CashRequest, signal: AbortSignal) =>
       request<{ quotes: CashQuote[] }>("quote", signal, body),
     create: (body: SessionBody, key: string, signal: AbortSignal) =>

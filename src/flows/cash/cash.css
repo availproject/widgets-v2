@@ -80,12 +80,8 @@
   outline: 0;
   box-shadow: 0 2px 0 var(--accent);
 }
-.nx-cash-value[data-empty="true"],
-.nx-cash-value small {
+.nx-cash-value[data-empty="true"] {
   color: var(--muted);
-}
-.nx-cash-value small {
-  font-size: 16px;
 }
 .nx-cash-select,
 .nx-cash-token {
@@ -188,9 +184,6 @@
 }
 .nx-cash-payment-detail summary span {
   color: var(--accent-text);
-}
-.nx-cash-payment-detail summary svg {
-  vertical-align: middle;
 }
 .nx-cash-payment-detail dt {
   text-transform: capitalize;
