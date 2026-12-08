@@ -3,7 +3,7 @@ import type { IntentClient, Quote, QuoteRequest } from "../api/client";
 import { assertDepositAmount } from "../compat/deposit-amount";
 import { assertDepositDecimals } from "../compat/deposit-units";
 import type { ResolvedWidgetConfig } from "../config";
-import type { Address } from "../evm";
+import { type Address, isNativeToken } from "../evm";
 import { callApproval } from "../execution/direct";
 import { sameToken } from "./funding";
 
@@ -23,32 +23,10 @@ export function depositAmount(quote: Quote): string {
   );
 }
 
-// Circle-issued mainnet USDC. Match deployments, never the user-controlled symbol.
-// https://developers.circle.com/stablecoins/usdc-contract-addresses
-const usdc: Record<string, string> = {
-  EVM_1: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-  EVM_10: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
-  EVM_137: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
-  EVM_8453: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  EVM_42161: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
-  EVM_43114: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
-};
-const isUsdc = (chain: string, token: string) => usdc[chain]?.toLowerCase() === token.toLowerCase();
-function checkRelay(quote: Quote) {
-  if (
-    quote.provider !== "relay" ||
-    !quote.supportsDestinationCalls ||
-    quote.input.length !== 1 ||
-    !isUsdc(quote.input[0].chainId, quote.input[0].tokenAddress) ||
-    !isUsdc(quote.output.chainId, quote.output.tokenAddress)
-  )
-    throw new Error(
-      "Choose one supported source of native USDC. This route cannot guarantee a contract deposit for every source.",
-    );
-}
 function relayMinimum(quote: Quote) {
-  checkRelay(quote);
-  // The single-token Relay order binds the amount to sign in the RFF destination.
+  if (quote.provider !== "relay" || !quote.supportsDestinationCalls || quote.input.length !== 1)
+    throw new Error("The route must support destination calls and use a single Relay source.");
+  // The single-source Relay order binds the amount to sign in the RFF destination.
   const [credit] = quote.rff.destinations ?? [];
   if (
     quote.rff.destinations?.length !== 1 ||
@@ -120,24 +98,14 @@ export async function requestDepositQuote(
     throw new Error(
       "This contract must explicitly credit the connected wallet. Deposit directly on the destination network.",
     );
-  if (
-    !isUsdc(body.output.chainId, dest.token) ||
-    (body.input && (body.input.length !== 1 || !isUsdc(body.input[0].chainId, body.input[0].token)))
-  )
-    throw new Error("Routed contract deposits require one supported source of native USDC.");
+  if (isNativeToken(dest.token))
+    throw new Error("Direct deposits are required for this native destination asset.");
   const relay: QuoteRequest = { ...body, preferredProviders: ["relay"] };
   let amount: bigint;
   if (request.tradeType === "exactInput") {
     const preview = validateOutput(await client.quote(relay, signal), relay);
     amount = relayMinimum(preview);
-  } else {
-    amount = BigInt(request.output.amount ?? "0");
-    if (!relay.sources)
-      relay.sources = Object.entries(usdc).map(([chainId, token]) => ({
-        chainId,
-        tokens: [token],
-      }));
-  }
+  } else amount = BigInt(request.output.amount ?? "0");
   if (amount <= 0n) throw new Error("The service could not guarantee a positive deposit amount.");
   // Destination execution can reduce the discovery quote's floor. Rebuild both calls
   // against an observed call-bearing floor; bound requests while the price is moving.
@@ -145,7 +113,7 @@ export async function requestDepositQuote(
     signal?.throwIfAborted();
     const call = dest.call(amount, account);
     if (!call.data || call.data === "0x" || (call.value ?? 0n) !== 0n)
-      throw new Error("This USDC deposit requires a contract call without a native token payment.");
+      throw new Error("A routed deposit requires a contract call without a native token payment.");
     const requested = callApproval(call, amount);
     // Relay estimates destination gas. Its API does not accept a gas limit or prove native funding.
     const calls = [{ to: call.to, data: call.data, value: "0" }];

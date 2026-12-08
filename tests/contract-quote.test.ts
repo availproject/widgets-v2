@@ -23,6 +23,7 @@ function result(minimum: string, tradeType = body.tradeType) {
     provider: "relay",
     tradeType,
     supportsDestinationCalls: true,
+    isExecutable: true,
     input: [
       {
         chainId: "EVM_10",
@@ -123,6 +124,7 @@ it("keeps exact output fixed and uses a single call-bearing request", async () =
   const { pending, quote } = run([valid], exactOut);
   expect(await pending).toBe(valid);
   expect(quote.mock.calls[0][0].destinationCalls).toHaveLength(2);
+  expect(quote.mock.calls[0][0].sources).toBeUndefined();
   expect(depositAmount(valid)).toBe("3970463");
   const short = run([result("3970462", "exactOutput")], exactOut);
   await expect(short.pending).rejects.toThrow(/requested deposit amount/);
@@ -132,11 +134,47 @@ it("keeps exact output fixed and uses a single call-bearing request", async () =
 it("rejects a multi-source contract and an unbound guarantee", async () => {
   const multi = result("3859695");
   multi.input.push(multi.input[0]);
-  await expect(run([multi]).pending).rejects.toThrow(/one supported source/);
+  await expect(run([multi]).pending).rejects.toThrow(/single Relay source/);
   const changed = result("3859695");
   changed.rff.destinations[0].value = "3851349";
   await expect(run([result("3859695"), changed]).pending).rejects.toThrow(/guarantee/);
 });
+
+it.each(["exactInput", "exactOutput"] as const)(
+  "prepares a backend-approved Arbitrum USDT route to Aave in %s",
+  async (tradeType) => {
+    const source = {
+      chainId: "EVM_42161",
+      token: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+    };
+    const request =
+      tradeType === "exactInput"
+        ? { ...body, input: [{ ...source, amount: "3000862" }] }
+        : { ...exactOut, sources: [{ chainId: source.chainId, tokens: [source.token] }] };
+    const minimum = tradeType === "exactInput" ? "2874907" : "3970463";
+    const reply = result(minimum, tradeType);
+    Object.assign(reply.input[0], {
+      chainId: source.chainId,
+      tokenAddress: source.token,
+      tokenSymbol: "USDT",
+      ...(tradeType === "exactInput" && {
+        amount: "2992224",
+        depositFee: "8638",
+        totalRequired: "3000862",
+      }),
+    });
+    const responses = tradeType === "exactInput" ? [reply, reply] : [reply];
+    const { pending, quote } = run(responses, request);
+
+    await expect(pending).resolves.toBe(reply);
+    expect(quote).toHaveBeenCalledTimes(responses.length);
+    const calls = quote.mock.lastCall?.[0];
+    expect(calls).toMatchObject(request);
+    expect(calls?.destinationCalls).toHaveLength(2);
+    expect(reviewedContract(reply)).toEqual({ contract: pool, beneficiary: user, amount: minimum });
+    expect(depositAmount(reply)).toBe(minimum);
+  },
+);
 
 it("does not send calls for a superseded quote, even when the transport ignores abort", async () => {
   const controller = new AbortController();
