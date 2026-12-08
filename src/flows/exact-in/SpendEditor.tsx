@@ -9,7 +9,7 @@ import { DepositReview } from "../DepositReview";
 import { assetId } from "../funding";
 import { formatUsd } from "../portfolio-usd";
 import { depositAmount } from "../quote";
-import { quotedDepositUsd } from "../quoted-deposit";
+import { hasHighPriceImpact, quotedDepositUsd } from "../quoted-deposit";
 import { dollarEstimate } from "../spend-value";
 import type { DepositFlowProps } from "../types";
 import type { FundingCatalog } from "../useFundingCatalog";
@@ -218,9 +218,7 @@ export function SpendEditor({
             amount={output}
             fiat={Number.isFinite(fiat) ? fiat : undefined}
             pending={pending && !isDirect}
-            highImpact={Boolean(
-              preview && fiat !== undefined && total > 0 && (total - fiat) / total > 0.03,
-            )}
+            highImpact={preview ? hasHighPriceImpact(preview) : false}
             label={
               props.config.appearance?.appName ?? props.config.appearance?.heading ?? "Deposit"
             }
