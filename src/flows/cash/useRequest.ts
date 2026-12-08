@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { widgetError } from "../../api/errors";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, widgetError } from "../../api/errors";
 
-type Load<T> = { value?: T; error?: string; loading: boolean };
+type Load<T> = { value?: T; error?: string; code?: string; loading: boolean };
 export function useRequest<T>(
   load: ((signal: AbortSignal) => Promise<T>) | undefined,
   delayMs = 0,
@@ -23,7 +23,15 @@ export function useRequest<T>(
         },
         (error) => {
           if (!controller.signal.aborted)
-            setResult({ load, retryIndex, result: { error: widgetError(error), loading: false } });
+            setResult({
+              load,
+              retryIndex,
+              result: {
+                error: widgetError(error),
+                code: error instanceof ApiError ? error.code : undefined,
+                loading: false,
+              },
+            });
         },
       );
     const timer = delayMs ? setTimeout(start, delayMs) : undefined;
@@ -37,5 +45,6 @@ export function useRequest<T>(
     result?.load === load && result?.retryIndex === retryIndex
       ? result.result
       : { loading: Boolean(load) };
-  return { ...current, retry: () => setRetryIndex((value) => value + 1) };
+  const retry = useCallback(() => setRetryIndex((value) => value + 1), []);
+  return { ...current, retry };
 }

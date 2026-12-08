@@ -6,9 +6,8 @@ import { recordLocalDeposit } from "../../execution/local-history";
 import type { ExecutionStep } from "../../execution/wallet";
 import { Result } from "../../ui/Result";
 import type { DepositFlowProps } from "../types";
-import { type CashRequest, createCashClient } from "./api";
-import { CashForm, type Selection } from "./CashForm";
-import { CashReview } from "./CashReview";
+import { createCashClient } from "./api";
+import { CashForm } from "./CashForm";
 import { type FundingPreview, paymentActions } from "./operations";
 import { PaymentStage } from "./PaymentStage";
 import { paymentError, recoverPayment } from "./recover";
@@ -28,6 +27,7 @@ function Checkout({
   onError,
   onComplete,
   onBack,
+  onClose,
   destination,
   config,
   scope,
@@ -48,24 +48,19 @@ function Checkout({
     }),
   );
   const [payment, setPayment] = useState<Payment | undefined>(restored.payment);
-  const [selection, setSelection] = useState<Selection>();
-  const [draft, setDraft] = useState<CashRequest>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<ExecutionStep>();
   const [preview, setPreview] = useState<FundingPreview>();
   const active = useRef<AbortController | null>(null);
   const tracker = useSession(api, payment?.confirmed ? undefined : payment?.sessionId);
-  const activeChain = payment?.asset.chainId;
+  const activeChain = `EVM_${destination.chainId}`;
   const destinationChain = useRequest(
     useMemo(
-      () =>
-        activeChain
-          ? async (signal: AbortSignal) => {
-              const chains = await client.getChains(undefined, signal);
-              return chains.find((chain) => chain.chainId === activeChain);
-            }
-          : undefined,
+      () => async (signal: AbortSignal) => {
+        const chains = await client.getChains(undefined, signal);
+        return chains.find((chain) => chain.chainId === activeChain);
+      },
       [activeChain, client],
     ),
   );
@@ -146,7 +141,6 @@ function Checkout({
     account,
     destination,
     session,
-    selection,
     payment,
     config,
     onAction,
@@ -156,6 +150,20 @@ function Checkout({
     setPreview,
     perform,
   });
+  const preparedSession = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      session?.state !== "SETTLED" ||
+      busy ||
+      !payment ||
+      payment.confirmed ||
+      payment.deposit ||
+      preparedSession.current === session.sessionId
+    )
+      return;
+    preparedSession.current = session.sessionId;
+    deposit(true);
+  }, [busy, deposit, payment, session]);
   if (restored.error)
     return (
       <Result
@@ -184,17 +192,19 @@ function Checkout({
         onDiscard={() => {
           store.clear();
           setPayment(undefined);
-          setSelection(undefined);
-          setDraft(undefined);
           setError(undefined);
         }}
-        onRecover={() => void perform("onramp", (signal) => openSession(payment, signal))}
+        onRecover={() =>
+          void perform("onramp", async (signal) => {
+            await openSession(payment, signal);
+          })
+        }
         onRetry={() => {
           onAction("retry");
           setError(undefined);
           tracker.retry();
         }}
-        onDeposit={deposit}
+        onDeposit={() => deposit()}
         onDone={() => {
           if (
             payment.confirmed ||
@@ -206,29 +216,18 @@ function Checkout({
       />
     );
   }
-  if (selection)
-    return (
-      <CashReview
-        api={api}
-        selection={selection}
-        busy={busy}
-        error={error}
-        onStart={start}
-        onBack={() => {
-          setDraft(selection.request);
-          setSelection(undefined);
-          setError(undefined);
-        }}
-      />
-    );
   return (
     <CashForm
       api={api}
       account={account}
+      chain={destinationChain.value}
+      tokenConfig={config.destinationToken}
       destination={destination}
       onBack={onBack}
-      draft={draft}
-      onReview={setSelection}
+      onClose={onClose}
+      busy={busy}
+      error={error}
+      onStart={start}
     />
   );
 }

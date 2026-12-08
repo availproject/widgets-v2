@@ -6,6 +6,7 @@ import { Result } from "../../ui/Result";
 import { ExternalLink } from "../../ui/Screen";
 import type { CashSession } from "./api";
 import styles from "./cash.css?inline";
+import { cashCheckoutUrl } from "./checkout-window";
 import type { FundingPreview } from "./operations";
 import type { Payment } from "./storage";
 
@@ -34,14 +35,7 @@ const progressText = {
   SETTLING: "The provider is transferring the tokens to your wallet.",
   SETTLED: "Your payment provider reported settlement.",
 } as const;
-const failureText = {
-  FAILED:
-    "Your provider reported a failed payment. Check the payment with your provider before making another purchase.",
-  CANCELLED:
-    "Your provider cancelled the payment. Check with the provider if your payment method was charged.",
-  REFUNDED:
-    "Your provider marked this payment as refunded. Check the refund with the payment provider.",
-} as const;
+const terminal = { FAILED: "failed", CANCELLED: "cancelled", REFUNDED: "refunded" } as const;
 export function PaymentStage({
   payment,
   landsAtWallet,
@@ -61,13 +55,14 @@ export function PaymentStage({
   onDiscard,
 }: StageProps) {
   const [reconciled, setReconciled] = useState(false);
-  const checkout = session?.widgetUrl ?? session?.fallbackWidgetUrl;
+  const checkout = cashCheckoutUrl(session);
   const state = session?.state;
   const txLink = (hash?: Hex) =>
     explorerUrl && hash
       ? { label: "View transaction", href: `${explorerUrl.replace(/\/+$/, "")}/tx/${hash}` }
       : undefined;
   const receiptLink = txLink(depositHash);
+  const charged = `${payment.body.sourceAmount} ${payment.body.sourceCurrencyCode}`;
   if (depositHash)
     return (
       <Result
@@ -86,27 +81,18 @@ export function PaymentStage({
             : []),
           { label: "Payment method", value: payment.body.paymentMethodType },
           { label: "Payment partner", value: payment.body.provider },
-          {
-            label: "Total charged",
-            value: `${payment.body.sourceAmount} ${payment.body.sourceCurrencyCode}`,
-          },
+          { label: "Total charged", value: charged },
         ]}
         onDone={onDone}
       />
     );
-  if (state && state in failureText)
+  if (state && state in terminal)
     return (
       <Result
         cashArtwork
         status="failure"
-        title={
-          state === "REFUNDED"
-            ? "Payment refunded"
-            : state === "CANCELLED"
-              ? "Payment cancelled"
-              : "Payment failed"
-        }
-        message={failureText[state as keyof typeof failureText]}
+        title={`Payment ${terminal[state as keyof typeof terminal]}`}
+        message="Check this payment with your provider before making another purchase."
         details={[
           { label: "Provider", value: payment.body.provider },
           { label: "Payment reference", value: payment.sessionId ?? payment.key },
@@ -155,6 +141,30 @@ export function PaymentStage({
           : undefined),
     },
   ];
+  const txHash = session?.transaction?.txHash;
+  const fundingLink =
+    txHash && /^0x[0-9a-f]{64}$/i.test(txHash) ? txLink(txHash as Hex) : undefined;
+  const depositFee =
+    preview &&
+    (nativeCurrency
+      ? `${formatUnits(preview.gas, nativeCurrency.decimals)} ${nativeCurrency.symbol}`
+      : `${preview.gas} wei`);
+  const rows = [
+    [
+      payment.receivedLabel ? "Received" : "Provider reports",
+      payment.receivedLabel ??
+        [session?.transaction?.destinationAmount, payment.asset.name].filter(Boolean).join(" "),
+    ],
+    ["Deposit recipient", depositRecipient],
+    ["Est. deposit", preview?.amount],
+    [preview?.complete ? "Est. network fee" : "Est. approval fee", depositFee],
+    [
+      "Transaction target",
+      preview?.target.toLowerCase() !== depositRecipient?.toLowerCase() && preview?.target,
+    ],
+    ["Funded wallet", payment.body.walletAddress],
+    ["Network", payment.asset.chainId],
+  ] as const;
   return (
     <div className="nx-cash-stages">
       <style>{styles}</style>
@@ -165,58 +175,22 @@ export function PaymentStage({
         summary={
           <div className="nx-cash-progress-summary">
             <span className="nx-cash-label">You Pay</span>
-            <p className="nx-cash-value">
-              {payment.body.sourceAmount} <small>{payment.body.sourceCurrencyCode}</small>
-            </p>
+            <p className="nx-cash-value">{charged}</p>
           </div>
         }
       />
       <section className="nx-panel" hidden={!settled && !paying && !error && !canRecover}>
         {settled && (
           <dl className="nx-cash-summary">
-            <div>
-              <dt>{payment.receivedLabel ? "Received" : "Provider reports"}</dt>
-              <dd>
-                {payment.receivedLabel ??
-                  [session?.transaction?.destinationAmount, payment.asset.name]
-                    .filter(Boolean)
-                    .join(" ")}
-              </dd>
-            </div>
-            <div>
-              <dt>Deposit recipient</dt>
-              <dd>{depositRecipient}</dd>
-            </div>
-            {preview && (
-              <>
-                <div>
-                  <dt>Est. deposit</dt>
-                  <dd>{preview.amount}</dd>
-                </div>
-                <div>
-                  <dt>{preview.complete ? "Est. network fee" : "Est. approval fee"}</dt>
-                  <dd>
-                    {nativeCurrency
-                      ? `${formatUnits(preview.gas, nativeCurrency.decimals)} ${nativeCurrency.symbol}`
-                      : `${preview.gas.toString()} wei`}
-                  </dd>
-                </div>
-                {preview.target.toLowerCase() !== depositRecipient?.toLowerCase() && (
-                  <div>
-                    <dt>Transaction target</dt>
-                    <dd>{preview.target}</dd>
+            {rows.map(
+              ([label, value]) =>
+                value && (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
                   </div>
-                )}
-              </>
+                ),
             )}
-            <div>
-              <dt>Funded wallet</dt>
-              <dd>{payment.body.walletAddress}</dd>
-            </div>
-            <div>
-              <dt>Network</dt>
-              <dd>{payment.asset.chainId}</dd>
-            </div>
           </dl>
         )}
         {error && (
@@ -228,19 +202,16 @@ export function PaymentStage({
                   <dt>Payment reference</dt>
                   <dd>{payment.sessionId}</dd>
                 </div>
-                {session?.transaction?.txHash && (
+                {txHash && (
                   <div>
                     <dt>Funding transaction</dt>
                     <dd>
-                      {explorerUrl && /^0x[0-9a-f]{64}$/i.test(session.transaction.txHash) ? (
+                      {fundingLink ? (
                         <ExternalLink
-                          link={{
-                            label: "View funding transaction",
-                            href: `${explorerUrl.replace(/\/+$/, "")}/tx/${session.transaction.txHash}`,
-                          }}
+                          link={{ ...fundingLink, label: "View funding transaction" }}
                         />
                       ) : (
-                        session.transaction.txHash
+                        txHash
                       )}
                     </dd>
                   </div>

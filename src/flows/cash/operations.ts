@@ -12,10 +12,10 @@ import {
 } from "../../execution/direct";
 import { recordLocalDeposit } from "../../execution/local-history";
 import { receiptUrl } from "../../execution/receipt-url";
-import type { ExecutionStep } from "../../execution/wallet";
+import { type ExecutionStep, verifyWallet } from "../../execution/wallet";
 import type { DepositFlowProps } from "../types";
-import type { CashClient, CashQuote, CashSession } from "./api";
-import type { Selection } from "./CashForm";
+import type { CashClient, CashQuote, CashSession, Selection } from "./api";
+import { cashCheckoutUrl, openCashWindow } from "./checkout-window";
 import { confirmedFunding } from "./funding";
 import { rawCashAmount, returnUrl } from "./model";
 import { definitiveCreationFailure } from "./recover";
@@ -38,7 +38,6 @@ interface Operations {
   account: DepositFlowProps["account"];
   destination: NonNullable<DepositFlowProps["config"]["destination"]>;
   session?: CashSession;
-  selection?: Selection;
   payment?: Payment;
   config: DepositFlowProps["config"];
   onAction: DepositFlowProps["onAction"];
@@ -61,7 +60,6 @@ export function paymentActions({
   account,
   destination,
   session,
-  selection,
   payment,
   config,
   onAction,
@@ -91,10 +89,12 @@ export function paymentActions({
       chainId: destination.chainId.toString(),
       status: "pending",
     });
+    return created;
   }
-  function start(quote: CashQuote) {
-    if (!selection) return;
-    void perform("onramp", async (signal) => {
+  function start(selection: Selection, quote: CashQuote) {
+    const popup = openCashWindow();
+    let handedOff = false;
+    return perform("onramp", async (signal) => {
       const prior = store.read();
       if (prior) {
         setPayment(prior);
@@ -108,6 +108,8 @@ export function paymentActions({
         throw new Error("The payment quote changed its destination. Refresh prices.");
       assertDepositDecimals(selection.asset.decimals, config.destinationToken?.decimals);
       const quotedAmount = rawCashAmount(quote.destinationAmount, selection.asset.decimals);
+      await verifyWallet({ ...direct(quotedAmount), signal });
+      signal.throwIfAborted();
       if (landsAtWallet) {
         assertDepositAmount(quotedAmount, selection.asset.decimals, config.validation);
       } else {
@@ -123,12 +125,29 @@ export function paymentActions({
           returnUrl: returnUrl(config.onramp?.returnUrl, window.location.origin),
         },
       };
-      persist(saved);
+      store.save(saved);
       onAction("onramp.started");
-      await openSession(saved, signal);
+      let created: CashSession;
+      try {
+        created = await openSession(saved, signal);
+      } catch (reason) {
+        if (!signal.aborted && !definitiveCreationFailure(reason)) setPayment(saved);
+        throw reason;
+      }
+      const url = cashCheckoutUrl(created);
+      if (url && popup && !popup.closed && !signal.aborted) {
+        try {
+          popup.location.replace(url);
+          handedOff = true;
+        } catch {
+          // The payment stage exposes the same safe link when a popup is unavailable.
+        }
+      }
+    }).finally(() => {
+      if (!handedOff) popup?.close();
     });
   }
-  function deposit() {
+  function deposit(prepareOnly = false) {
     if (!payment || !session || payment.confirmed) return;
     void perform("deposit", async (signal) => {
       let saved = store.read();
@@ -199,6 +218,7 @@ export function paymentActions({
         });
         return;
       }
+      if (prepareOnly) return;
       let current = saved;
       onAction("deposit.started");
       const hash = await executeDirect({
