@@ -61,7 +61,7 @@ export function CashPayment({
         );
       })}
       {fees && (
-        <details className="nx-cash-payment-detail">
+        <details className="nx-cash-payment-detail nx-disclosure">
           <summary className="nx-cash-pair">
             <strong>Total fees</strong>
             <span>{formatFee(fees.total)} · View breakdown</span>
