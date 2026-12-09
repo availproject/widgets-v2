@@ -4,7 +4,8 @@ import { readLocalDeposits, recordLocalDeposit } from "../execution/local-histor
 import { checkPendingReceipts } from "../execution/pending-receipts";
 import { useStore } from "../store";
 import { History, type HistoryIssue } from "../ui/History";
-import { activityEntries, createHistoryFeed } from "./activity-history";
+import { activityEntries, createHistoryFeed, historyAssetRefs } from "./activity-history";
+import { useHistoryCatalog } from "./history-assets";
 import type { DepositFlowProps } from "./types";
 
 function useHistoryFeed(client: IntentClient, account: string, source: HistorySource) {
@@ -17,7 +18,7 @@ function useHistoryFeed(client: IntentClient, account: string, source: HistorySo
   return { ...snapshot, load: feed.load };
 }
 
-export default function Activity({ client, account, provider, onBack }: DepositFlowProps) {
+export default function Activity({ client, account, provider, onBack, config }: DepositFlowProps) {
   const nexus = useHistoryFeed(client, account, "nexus");
   const external = useHistoryFeed(client, account, "external");
   const [revision, setRevision] = useState(0);
@@ -71,9 +72,12 @@ export default function Activity({ client, account, provider, onBack }: DepositF
   const more = [nexus, external].filter(
     (feed) => feed.nextOffset !== null && !feed.loading && !feed.error,
   );
+  const remote = useMemo(() => [...nexus.rows, ...external.rows], [nexus.rows, external.rows]);
+  const assets = useMemo(() => historyAssetRefs(remote, local), [remote, local]);
+  const catalog = useHistoryCatalog(client, assets);
   return (
     <History
-      entries={activityEntries([...nexus.rows, ...external.rows], local)}
+      entries={activityEntries(remote, local, catalog, config.destination)}
       loading={nexus.loading || external.loading}
       issues={issues}
       onBack={onBack}

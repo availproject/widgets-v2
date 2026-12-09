@@ -1,16 +1,120 @@
+import { AssetLogo } from "./AssetLogo";
 import styles from "./history.css?inline";
-import { type ExplorerLink, ExternalLink, Icon, ScreenHeader } from "./Screen";
+import { ExternalLink, Icon, ScreenHeader } from "./Screen";
+
+export interface HistoryToken {
+  key: string;
+  symbol?: string;
+  logo?: string;
+  chain?: string;
+  chainLogo?: string;
+}
 
 export interface HistoryEntry {
   id: string;
-  title: string;
-  method?: "wallet" | "cash";
+  method: "wallet" | "cash";
   status: string;
-  amountLabel?: string;
-  dateLabel?: string;
-  description?: string;
-  tone?: "neutral" | "positive" | "warning" | "negative";
-  links?: readonly ExplorerLink[];
+  time: number;
+  asset?: HistoryToken;
+  sources?: readonly HistoryToken[];
+  amount?: string;
+  symbol?: string;
+  minimum?: boolean;
+  href?: string;
+}
+
+const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+function timeLabel(time: number) {
+  const minutes = Math.max(0, Math.floor((Date.now() - time) / 60_000));
+  if (minutes >= 1440) return relativeTime.format(-Math.floor(minutes / 1440), "day");
+  if (minutes >= 60) return relativeTime.format(-Math.floor(minutes / 60), "hour");
+  return relativeTime.format(-minutes, "minute");
+}
+
+function HistoryMark({ token, cash = false }: { token?: HistoryToken; cash?: boolean }) {
+  return (
+    <span className="nx-history-mark" aria-hidden="true">
+      {token?.symbol ? (
+        <AssetLogo label={token.symbol} url={token.logo} />
+      ) : (
+        <span className="nx-figure">
+          <Icon name={cash ? "card" : "wallet"} size={19} />
+        </span>
+      )}
+      {token?.chainLogo && (
+        <span className="nx-history-chain">
+          <AssetLogo label={token.chain ?? ""} url={token.chainLogo} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+function HistoryCard({ entry }: { entry: HistoryEntry }) {
+  const method = entry.method === "cash" ? "Cash deposit" : "Wallet deposit";
+  const subtitle = entry.minimum ? "Minimum receive" : entry.asset?.chain;
+  const status = entry.status;
+  const tone =
+    status === "fulfilled" || status === "confirmed"
+      ? "positive"
+      : status === "failed"
+        ? "negative"
+        : status === "expired"
+          ? "warning"
+          : "neutral";
+  const date =
+    entry.time > 0 && Number.isFinite(entry.time) && entry.time < 8.64e15
+      ? new Date(entry.time)
+      : undefined;
+  return (
+    <li>
+      <div className="nx-entry">
+        <div className="nx-history-asset">
+          <HistoryMark token={entry.asset} cash={entry.method === "cash"} />
+          <div>
+            <div className="nx-history-amount">
+              <strong>{entry.amount ?? entry.symbol ?? entry.asset?.symbol ?? method}</strong>
+              {entry.amount && <span>{entry.symbol ?? entry.asset?.symbol}</span>}
+            </div>
+            {subtitle && <small className="nx-muted">{subtitle}</small>}
+          </div>
+        </div>
+        <div className="nx-entry-meta">
+          <span className="nx-status" data-tone={tone}>
+            {status}
+          </span>
+          {date && (
+            <time dateTime={date.toISOString()} title={date.toLocaleString()}>
+              {timeLabel(entry.time)}
+            </time>
+          )}
+        </div>
+      </div>
+      {Boolean(entry.sources?.length || entry.href || entry.amount) && (
+        <div className="nx-history-footer">
+          {entry.sources?.length ? (
+            <div
+              className="nx-history-route"
+              role="img"
+              aria-label={`${entry.sources.map((source) => source.symbol ?? source.chain ?? "Token").join(", ")} to ${entry.asset?.symbol ?? "destination token"}`}
+            >
+              <span className="nx-history-sources">
+                {entry.sources.map((source) => (
+                  <HistoryMark key={source.key} token={source} />
+                ))}
+              </span>
+              <span>→</span>
+              <HistoryMark token={entry.asset} />
+            </div>
+          ) : (
+            entry.amount && <small className="nx-muted">{method}</small>
+          )}
+          {entry.href && <ExternalLink link={{ href: entry.href, label: "View" }} />}
+        </div>
+      )}
+    </li>
+  );
 }
 
 export interface HistoryIssue {
@@ -31,7 +135,7 @@ export function History({ entries, loading = false, issues = [], onBack, onMore 
   return (
     <section className="nx-panel nx-history-panel">
       <style>{styles}</style>
-      <ScreenHeader title="Deposit history" onBack={onBack} />
+      <ScreenHeader title="Transaction History" onBack={onBack} />
       {issues.map((issue) => (
         <div className="nx-feedback" role="alert" key={issue.retryLabel}>
           {issue.message}
@@ -51,35 +155,7 @@ export function History({ entries, loading = false, issues = [], onBack, onMore 
       )}
       <ol className="nx-list nx-history" aria-label="Deposits" aria-busy={loading}>
         {entries.map((entry) => (
-          <li key={entry.id}>
-            <div className="nx-entry">
-              <div className="nx-history-asset">
-                {entry.method && (
-                  <span className="nx-history-icon" aria-hidden="true">
-                    <Icon name={entry.method === "cash" ? "card" : "wallet"} />
-                  </span>
-                )}
-                <div className="nx-copy">
-                  <strong>{entry.title}</strong>
-                  {entry.description && (
-                    <small className="nx-reference" title={entry.description}>
-                      {entry.description}
-                    </small>
-                  )}
-                  {entry.dateLabel && <small>{entry.dateLabel}</small>}
-                </div>
-              </div>
-              <div className="nx-entry-meta">
-                {entry.amountLabel && <strong className="nx-amount">{entry.amountLabel}</strong>}
-                <span className="nx-status" data-tone={entry.tone ?? "neutral"}>
-                  {entry.status}
-                </span>
-              </div>
-            </div>
-            {entry.links?.map((link) => (
-              <ExternalLink key={link.href} link={link} />
-            ))}
-          </li>
+          <HistoryCard key={entry.id} entry={entry} />
         ))}
       </ol>
       {loading && (

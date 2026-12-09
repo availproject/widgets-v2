@@ -6,6 +6,7 @@ export interface LocalDeposit {
   chainId: string;
   status: "pending" | "confirmed" | "failed";
   hash?: Hex;
+  token?: string;
   amountLabel?: string;
   timestamp: number;
 }
@@ -48,10 +49,12 @@ export function withDirectHistory(
   account: string,
   chainId: number | string,
   onStep: StepListener,
+  details?: Pick<LocalDeposit, "token" | "amountLabel">,
 ): StepListener {
   return (event) => {
     if (event.kind === "deposit" && event.hash && event.state !== "waiting") {
       recordLocalDeposit(account, {
+        ...details,
         id: event.hash,
         hash: event.hash,
         kind: "direct",

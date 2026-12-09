@@ -1,8 +1,17 @@
+import { formatUnits } from "viem";
 import type { HistoryEntry as ApiEntry, HistorySource, IntentClient } from "../api/client";
 import { widgetError } from "../api/errors";
 import type { LocalDeposit } from "../execution/local-history";
+import { receiptUrl } from "../execution/receipt-url";
 import { createStore } from "../store";
-import type { HistoryEntry } from "../ui/History";
+import type { HistoryEntry, HistoryToken } from "../ui/History";
+import { assetId } from "./funding";
+import {
+  type HistoryAsset,
+  type HistoryCatalog,
+  historyAsset,
+  historyChain,
+} from "./history-assets";
 
 interface Feed {
   rows: ApiEntry[];
@@ -63,7 +72,38 @@ export function createHistoryFeed(client: IntentClient, account: string, source:
 
 const idKey = (id: string) => (/^0x[0-9a-f]+$/i.test(id) ? id.toLowerCase() : id);
 
-export function activityEntries(remote: readonly ApiEntry[], local: readonly LocalDeposit[]) {
+function intentAssets(row: ApiEntry) {
+  const request = row.request;
+  const destination = request?.destinations?.[0];
+  const asset = historyAsset(request?.destination_chain_id, destination?.contract_address);
+  const sources = new Map<string, HistoryAsset>();
+  for (const item of Array.isArray(request?.sources) ? request.sources : []) {
+    const source = historyAsset(item?.chain_id, item?.contract_address);
+    if (source) sources.set(assetId(source.chainId, source.token), source);
+    if (sources.size === 3) break;
+  }
+  return { asset, sources: [...sources.values()], raw: destination?.value };
+}
+
+export function historyAssetRefs(remote: readonly ApiEntry[], local: readonly LocalDeposit[]) {
+  return [
+    ...remote.flatMap((row) => {
+      const { asset, sources } = intentAssets(row);
+      return asset ? [asset, ...sources] : sources;
+    }),
+    ...local.flatMap((row) => historyAsset(row.chainId, row.token) ?? []),
+  ];
+}
+
+const emptyCatalog: HistoryCatalog = { chains: [], tokens: new Map() };
+const intentExplorer = "https://nexus-v2.mainnet.avail.so/rff/";
+
+export function activityEntries(
+  remote: readonly ApiEntry[],
+  local: readonly LocalDeposit[],
+  catalog = emptyCatalog,
+  destination?: { chainId: number; explorerUrl?: string },
+) {
   const latest = new Map<string, ApiEntry>();
   for (const row of remote) {
     const key = idKey(row.request_hash);
@@ -71,37 +111,57 @@ export function activityEntries(remote: readonly ApiEntry[], local: readonly Loc
     if (
       !previous ||
       (row.updated_at ?? row.created_at ?? 0) >= (previous.updated_at ?? previous.created_at ?? 0)
-    ) {
+    )
       latest.set(key, row);
-    }
   }
-  const entries = new Map<string, HistoryEntry & { time: number }>();
+  const chains = new Map(catalog.chains.map((chain) => [chain.chainId, chain]));
+  function tokenView(asset: HistoryAsset): HistoryToken {
+    const key = assetId(asset.chainId, asset.token);
+    const token = catalog.tokens.get(key);
+    const chain = chains.get(asset.chainId);
+    return {
+      key,
+      symbol: token?.symbol,
+      logo: token?.logo,
+      chain: chain?.name,
+      chainLogo: chain?.logo,
+    };
+  }
+  const entries = new Map<string, HistoryEntry>();
   for (const [key, row] of latest) {
-    const time = (row.created_at ?? row.updated_at ?? 0) * 1000;
+    const { asset, sources, raw } = intentAssets(row);
+    const token = asset && catalog.tokens.get(assetId(asset.chainId, asset.token));
+    const amount =
+      token && typeof raw === "string" && /^(?:\d{1,78}|0x[0-9a-f]{1,64})$/i.test(raw)
+        ? formatUnits(BigInt(raw), token.decimals)
+        : undefined;
     entries.set(key, {
       id: row.request_hash,
-      title: "Wallet deposit",
       method: "wallet",
-      description: row.request_hash,
+      asset: asset && tokenView(asset),
+      sources: sources.map(tokenView),
+      amount,
+      minimum: Boolean(amount),
       status: row.status,
-      time,
-      dateLabel: time ? new Date(time).toLocaleString() : undefined,
-      tone:
-        row.status === "fulfilled" ? "positive" : row.status === "expired" ? "warning" : "neutral",
+      time: (row.created_at ?? row.updated_at ?? 0) * 1000,
+      href: /^0x[0-9a-f]{64}$/i.test(row.request_hash) ? intentExplorer + key : undefined,
     });
   }
   for (const row of local) {
+    const chainId = historyChain(row.chainId);
+    const asset = historyAsset(row.chainId, row.token);
+    const chain = chainId ? chains.get(chainId) : undefined;
+    const configuredExplorer =
+      chainId === `EVM_${destination?.chainId}` ? destination?.explorerUrl : undefined;
+    const amount = typeof row.amountLabel === "string" && /^(\S+)\s+(.+)$/.exec(row.amountLabel);
     entries.set(idKey(row.id), {
       id: row.id,
-      title: row.kind === "cash" ? "Cash deposit" : "Direct deposit",
       method: row.kind === "cash" ? "cash" : "wallet",
-      tone:
-        row.status === "confirmed" ? "positive" : row.status === "failed" ? "negative" : "neutral",
+      asset: asset ? tokenView(asset) : { key: row.id, chain: chain?.name, chainLogo: chain?.logo },
       status: row.status,
-      amountLabel: row.amountLabel,
-      description: row.hash ?? row.id,
-      dateLabel: new Date(row.timestamp).toLocaleString(),
+      ...(amount ? { amount: amount[1], symbol: amount[2] } : {}),
       time: row.timestamp,
+      href: receiptUrl(chain?.explorerUrl, row.hash) ?? receiptUrl(configuredExplorer, row.hash),
     });
   }
   return [...entries.values()].sort((a, b) => b.time - a.time);

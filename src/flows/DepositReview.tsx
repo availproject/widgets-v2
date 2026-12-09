@@ -126,7 +126,13 @@ export function DepositReview({
         payment = await executeDirectReceipt(
           direct,
           signal,
-          withDirectHistory(account, direct.chainId, onStep),
+          withDirectHistory(account, direct.chainId, onStep, {
+            token: direct.token,
+            amountLabel:
+              direct.mode !== "reserve-gas" && values.output
+                ? `${values.output.amount} ${values.output.symbol}`
+                : undefined,
+          }),
           catalog?.chains,
           config.destination?.nativeCurrency,
         );
