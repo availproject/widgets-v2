@@ -35,7 +35,7 @@ export function FundingPicker({
   useEffect(() => onObserve?.(), [onObserve]);
   return (
     <TokenSelector
-      title={screen ? "Select Token" : editing ? "Change token" : "Add another token"}
+      title={screen ? "Select Token" : "Change token"}
       description={
         account && (
           <>

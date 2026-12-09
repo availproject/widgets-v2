@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { formatUnits } from "viem";
 import { widgetError } from "../../api/errors";
 import { AnimatedAmount } from "../../ui/AnimatedAmount";
@@ -41,14 +41,6 @@ export function SpendEditor({
   const [drafts, setDrafts] = useState<Record<string, DollarDraft | null | undefined>>({});
   const [pick, setPick] = useState<string>();
   const [activeRow, setActiveRow] = useState<string | undefined>(firstSource);
-  const [leaving, setLeaving] = useState<{ id: string; index: number; value: string }[]>([]);
-  const exitTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
-  useEffect(() => {
-    const timers = exitTimers.current;
-    return () => {
-      for (const timer of timers) clearTimeout(timer);
-    };
-  }, []);
   const ids = Object.keys(amounts);
   const { quote, direct, busy, error, offerRoute, editedQuote, load, edit } = useInputReview(
     props,
@@ -58,44 +50,19 @@ export function SpendEditor({
   );
   const chooseSource = (id: string) => {
     if (pick !== id) {
-      setDrafts((previous) =>
-        Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id && key !== pick)),
-      );
+      setDrafts({});
+      setAmounts({ [id]: "" });
     }
-    setAmounts((previous) =>
-      pick === "add"
-        ? { ...previous, [id]: "" }
-        : Object.fromEntries(
-            Object.entries(previous).map(([key, amount]) =>
-              key === pick && key !== id ? [id, ""] : [key, amount],
-            ),
-          ),
-    );
     setActiveRow(id);
-    setLeaving((previous) => previous.filter((item) => item.id !== id));
     setPick(undefined);
     edit();
     props.onAction("token.selected");
     props.onAction("sources.changed");
   };
-  const removeSource = (id: string) => {
+  const removeSource = () => {
     edit();
     props.onAction("sources.changed");
-    if (ids.length === 1) onChooseFirst();
-    else {
-      if (activeRow === id) setActiveRow(undefined);
-      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-        setLeaving((previous) => [...previous, { id, index: ids.indexOf(id), value: amounts[id] }]);
-        const timer = setTimeout(() => {
-          setLeaving((previous) => previous.filter((item) => item.id !== id));
-          exitTimers.current.delete(timer);
-        }, 350);
-        exitTimers.current.add(timer);
-      }
-      setAmounts((previous) =>
-        Object.fromEntries(Object.entries(previous).filter(([key]) => key !== id)),
-      );
-    }
+    onChooseFirst();
   };
   const warning = fundingWarning(
     ids,
@@ -159,12 +126,6 @@ export function SpendEditor({
     ? preview.input.reduce((sum, source) => sum + Number(source.totalRequiredUsd), 0)
     : spend;
   const fiat = preview ? quotedDepositUsd(preview) : ready && isDirect ? spend : undefined;
-  const visible = rows.map((row) => ({ ...row, exiting: false }));
-  for (const entry of leaving) {
-    const asset = catalog.balances.find((a) => assetId(a.chainId, a.address) === entry.id);
-    if (asset && !ids.includes(entry.id))
-      visible.splice(entry.index, 0, { ...entry, asset, issue: undefined, exiting: true });
-  }
   const openPicker = (id: string) => {
     edit();
     setPick(id);
@@ -236,15 +197,9 @@ export function SpendEditor({
               </span>
             </legend>
             <div className="nx-spend-list">
-              {visible.map(({ id, asset, value, issue, exiting }) =>
+              {rows.map(({ id, asset, value, issue }) =>
                 asset ? (
-                  <div
-                    className="nx-spend-presence"
-                    key={id}
-                    data-exiting={exiting}
-                    inert={exiting}
-                    aria-hidden={exiting || undefined}
-                  >
+                  <div className="nx-spend-presence" key={id}>
                     <div>
                       <SpendRow
                         expanded={activeRow === id}
@@ -257,7 +212,7 @@ export function SpendEditor({
                         direct={isDirect}
                         error={issue}
                         onPick={() => openPicker(id)}
-                        onRemove={() => removeSource(id)}
+                        onRemove={removeSource}
                         onChange={(text) => {
                           setAmounts((previous) => ({ ...previous, [id]: text }));
                           edit();
@@ -268,26 +223,11 @@ export function SpendEditor({
                 ) : (
                   <div className="nx-spend-unavailable" key={id}>
                     <span>This funding asset is unavailable.</span>
-                    <button type="button" className="nx-secondary" onClick={() => removeSource(id)}>
+                    <button type="button" className="nx-secondary" onClick={removeSource}>
                       Remove source
                     </button>
                   </div>
                 ),
-              )}
-              {!catalog.walletOnly && (
-                <button type="button" className="nx-spend-select" onClick={() => openPicker("add")}>
-                  <span className="nx-spend-plus" aria-hidden="true">
-                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path
-                        d="M7 2.5v9M2.5 7h9"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </span>
-                  Add another token
-                </button>
               )}
             </div>
           </fieldset>
@@ -336,7 +276,7 @@ export function SpendEditor({
         <FundingPicker
           catalog={catalog}
           ids={ids}
-          editing={pick === "add" ? undefined : pick}
+          editing={pick}
           onChain={() => props.onAction("chain.selected")}
           onBack={() => setPick(undefined)}
           onSelect={chooseSource}
