@@ -86,6 +86,7 @@ export function paymentActions({
     recordLocalDeposit(account, {
       id: created.sessionId,
       kind: "cash",
+      token: saved.asset.token,
       chainId: destination.chainId.toString(),
       status: "pending",
     });
@@ -197,6 +198,7 @@ export function paymentActions({
         recordLocalDeposit(account, {
           id: session.sessionId,
           chainId: fundedAsset.chainId,
+          token: fundedAsset.token,
           kind: "cash",
           status: "confirmed",
           hash: delivery.hash,
@@ -236,6 +238,7 @@ export function paymentActions({
             recordLocalDeposit(account, {
               id: session.sessionId,
               chainId: destination.chainId.toString(),
+              token: fundedAsset.token,
               kind: "cash",
               status: "pending",
               hash: value.hash,
@@ -249,6 +252,7 @@ export function paymentActions({
       recordLocalDeposit(account, {
         id: session.sessionId,
         chainId: destination.chainId.toString(),
+        token: fundedAsset.token,
         kind: "cash",
         status: "confirmed",
         hash,

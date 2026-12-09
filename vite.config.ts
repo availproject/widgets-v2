@@ -18,6 +18,11 @@ export default defineConfig({
               test: /[\\/](AssetSelector|ChainSelector|DepositAmountInput|SelectorSheet|funding-metadata|local-history)/,
               minShareCount: 2,
             },
+            {
+              // Compress related screen styles together without loading other flow code.
+              name: "deposit-flow-styles",
+              test: /[\\/](?:flows[\\/](?:exact-|cash[\\/]|review)|ui[\\/](?:result|progress|selector|deposit))\S*\.css\?inline$/,
+            },
           ],
         },
       },
