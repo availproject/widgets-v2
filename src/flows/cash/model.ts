@@ -1,6 +1,13 @@
 import { parseUnits } from "viem";
 import type { CashAsset, CashSession } from "./api";
 
+export function cashSymbol(asset?: CashAsset) {
+  const suffix = `_${asset?.chainCode}`;
+  return asset?.chainCode && asset.currencyCode.endsWith(suffix)
+    ? asset.currencyCode.slice(0, -suffix.length)
+    : asset?.currencyCode;
+}
+
 export function rawCashAmount(value: string | null | undefined, decimals: number) {
   if (!value || !/^\d+(?:\.\d+)?$/.test(value) || (value.split(".")[1]?.length ?? 0) > decimals)
     throw new Error(

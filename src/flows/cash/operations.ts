@@ -17,7 +17,7 @@ import type { DepositFlowProps } from "../types";
 import type { CashClient, CashQuote, CashSession, Selection } from "./api";
 import { cashCheckoutUrl, openCashWindow } from "./checkout-window";
 import { confirmedFunding } from "./funding";
-import { rawCashAmount, returnUrl } from "./model";
+import { cashSymbol, rawCashAmount, returnUrl } from "./model";
 import { definitiveCreationFailure } from "./recover";
 import type { Payment, paymentStore } from "./storage";
 
@@ -71,6 +71,7 @@ export function paymentActions({
 }: Operations) {
   const landsAtWallet =
     !destination.call && destination.recipient.toLowerCase() === account.toLowerCase();
+  const symbol = (asset: Payment["asset"]) => config.destinationToken?.symbol ?? cashSymbol(asset);
   async function openSession(saved: Payment, signal: AbortSignal) {
     let created: Awaited<ReturnType<typeof api.create>>;
     try {
@@ -87,6 +88,8 @@ export function paymentActions({
       id: created.sessionId,
       kind: "cash",
       token: saved.asset.token,
+      tokenLogo: saved.asset.symbolUrl ?? undefined,
+      estimateLabel: saved.estimateLabel,
       chainId: destination.chainId.toString(),
       status: "pending",
     });
@@ -120,6 +123,7 @@ export function paymentActions({
       const saved: Payment = {
         key: crypto.randomUUID(),
         asset: selection.asset,
+        estimateLabel: `${formatUnits(quotedAmount, selection.asset.decimals)} ${symbol(selection.asset)}`,
         body: {
           ...selection.request,
           provider: quote.provider,
@@ -182,6 +186,8 @@ export function paymentActions({
       const delivery = await confirmedFunding({ ...direct(0n), signal }, latest, fundedAsset);
       const { amount } = delivery;
       const receivedLabel = `${formatUnits(amount, fundedAsset.decimals)} ${fundedAsset.name}`;
+      const historyAmount = (value: bigint) =>
+        `${formatUnits(value, fundedAsset.decimals)} ${symbol(fundedAsset)}`;
       if (saved.fundingHash !== delivery.hash) {
         saved = {
           ...saved,
@@ -199,10 +205,11 @@ export function paymentActions({
           id: session.sessionId,
           chainId: fundedAsset.chainId,
           token: fundedAsset.token,
+          tokenLogo: fundedAsset.symbolUrl ?? undefined,
           kind: "cash",
           status: "confirmed",
           hash: delivery.hash,
-          amountLabel: receivedLabel,
+          amountLabel: historyAmount(amount),
         });
         onAction("deposit.confirmed");
         onComplete?.(receiptUrl(explorerUrl, delivery.hash));
@@ -239,6 +246,7 @@ export function paymentActions({
               id: session.sessionId,
               chainId: destination.chainId.toString(),
               token: fundedAsset.token,
+              tokenLogo: fundedAsset.symbolUrl ?? undefined,
               kind: "cash",
               status: "pending",
               hash: value.hash,
@@ -253,10 +261,11 @@ export function paymentActions({
         id: session.sessionId,
         chainId: destination.chainId.toString(),
         token: fundedAsset.token,
+        tokenLogo: fundedAsset.symbolUrl ?? undefined,
         kind: "cash",
         status: "confirmed",
         hash,
-        amountLabel: preview?.amount ?? receivedLabel,
+        amountLabel: historyAmount(preview?.baseUnits ?? amount),
       });
       onAction("deposit.confirmed");
       onComplete?.(receiptUrl(explorerUrl, hash));
