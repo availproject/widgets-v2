@@ -2,7 +2,7 @@ import { formatUnits } from "viem";
 import type { HistoryEntry as ApiEntry, HistorySource, IntentClient } from "../api/client";
 import { widgetError } from "../api/errors";
 import type { LocalDeposit } from "../execution/local-history";
-import { receiptUrl } from "../execution/receipt-url";
+import { intentUrl, receiptUrl } from "../execution/receipt-url";
 import { createStore } from "../store";
 import type { HistoryEntry, HistoryToken } from "../ui/History";
 import { assetId } from "./funding";
@@ -96,7 +96,6 @@ export function historyAssetRefs(remote: readonly ApiEntry[], local: readonly Lo
 }
 
 const emptyCatalog: HistoryCatalog = { chains: [], tokens: new Map() };
-const intentExplorer = "https://nexus-v2.mainnet.avail.so/rff/";
 
 export function activityEntries(
   remote: readonly ApiEntry[],
@@ -144,7 +143,7 @@ export function activityEntries(
       minimum: Boolean(amount),
       status: row.status,
       time: (row.created_at ?? row.updated_at ?? 0) * 1000,
-      href: /^0x[0-9a-f]{64}$/i.test(row.request_hash) ? intentExplorer + key : undefined,
+      href: intentUrl(row.request_hash),
     });
   }
   for (const row of local) {

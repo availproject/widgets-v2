@@ -1,4 +1,5 @@
 import type { Hex } from "../evm";
+import { intentUrl } from "../execution/receipt-url";
 import { ReceiptHash } from "../ui/ReceiptHash";
 import { type ExplorerLink, ExternalLink } from "../ui/Screen";
 
@@ -11,6 +12,7 @@ export function ReceiptReference({
   hash?: Hex;
   intentId?: string;
 }) {
+  const intent = intentUrl(intentId);
   return (
     <>
       {link && (
@@ -18,12 +20,17 @@ export function ReceiptReference({
           Final Transaction <ExternalLink link={link} />
         </div>
       )}
-      {(hash || intentId) && (
+      {intent && (
+        <div className="nx-reference">
+          Intent <ExternalLink link={{ label: "View intent", href: intent }} />
+        </div>
+      )}
+      {hash && (
         <details className="nx-reference">
           <summary>
-            {intentId ? "Intent ID" : "Transaction hash"} <span>View details ⌄</span>
+            Transaction hash <span>View details ⌄</span>
           </summary>
-          {hash ? <ReceiptHash hash={hash} /> : <p>{intentId}</p>}
+          <ReceiptHash hash={hash} />
         </details>
       )}
     </>
