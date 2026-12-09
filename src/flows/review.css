@@ -278,29 +278,37 @@
   border: 0;
 }
 .nx-progress-spend {
-  border-radius: 14px;
-  background: var(--band);
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+.nx-progress-spend > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-progress-spend > strong {
+  font: 500 32px / 1.1 var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
 }
 .nx-progress-spend summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   min-block-size: 44px;
-  padding: 8px 12px;
-  border-radius: inherit;
-  font-size: 14px;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--band);
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   list-style: none;
 }
 .nx-progress-spend summary::-webkit-details-marker {
   display: none;
-}
-.nx-progress-spend strong {
-  font: 500 20px / 1.25 var(--nx-title-font);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
 }
 .nx-progress-spend-tokens {
   display: flex;
@@ -317,15 +325,18 @@
   margin-inline-start: -6px;
 }
 .nx-progress-spend summary > svg {
+  flex: none;
   color: var(--muted);
   transition: transform 220ms ease;
 }
-.nx-progress-spend[open] summary > svg {
+.nx-progress-spend details[open] summary > svg {
   transform: rotate(180deg);
 }
 .nx-progress-spend .nx-review-extra {
   text-align: start;
-  border-block-start: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-block-start: 8px;
   padding: 8px 12px;
   background: transparent;
 }

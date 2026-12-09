@@ -95,24 +95,26 @@ function Row({
 }
 export function SpendDisclosure({ values }: { values: ReviewValues }) {
   if (!values.sources.length) return null;
+  const symbols = [...new Set(values.sources.map((source) => source.symbol))].join(", ");
   return (
-    <details className="nx-progress-spend nx-disclosure">
-      <summary>
-        <span className="nx-progress-spend-tokens">
-          {values.sources.slice(0, 3).map((s) => (
-            <AssetLogo key={s.key} label={s.symbol} url={s.logo} />
-          ))}
-        </span>
-        <span>You spend</span>
-        <strong>
-          {values.sourceUsd?.replace(/\.00$/, "") ?? values.sources.map((s) => s.symbol).join(", ")}
-        </strong>
-        <Icon name="down" size={16} />
-      </summary>
-      <div className="nx-review-extra">
-        <SourceRows values={values} />
-      </div>
-    </details>
+    <div className="nx-progress-spend">
+      <p>You Spend</p>
+      <strong>{values.sourceUsd?.replace(/\.00$/, "") ?? symbols}</strong>
+      <details className="nx-disclosure">
+        <summary aria-label={`Funding details for ${symbols}`}>
+          <span className="nx-progress-spend-tokens">
+            {values.sources.slice(0, 3).map((source) => (
+              <AssetLogo key={source.key} label={source.symbol} url={source.logo} />
+            ))}
+          </span>
+          <span>{symbols}</span>
+          <Icon name="down" size={16} />
+        </summary>
+        <div className="nx-review-extra">
+          <SourceRows values={values} />
+        </div>
+      </details>
+    </div>
   );
 }
 function SourceRows({ values }: { values: ReviewValues }) {
