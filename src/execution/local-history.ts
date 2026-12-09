@@ -7,7 +7,9 @@ export interface LocalDeposit {
   status: "pending" | "confirmed" | "failed";
   hash?: Hex;
   token?: string;
+  tokenLogo?: string;
   amountLabel?: string;
+  estimateLabel?: string;
   timestamp: number;
 }
 const activityKey = (account: string) => `nexus-widget.v3.activity.${account.toLowerCase()}`;

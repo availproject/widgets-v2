@@ -153,16 +153,31 @@ export function activityEntries(
     const chain = chainId ? chains.get(chainId) : undefined;
     const configuredExplorer =
       chainId === `EVM_${destination?.chainId}` ? destination?.explorerUrl : undefined;
-    const amount = typeof row.amountLabel === "string" && /^(\S+)\s+(.+)$/.exec(row.amountLabel);
+    const amount = parseAmountLabel(row.amountLabel);
+    const estimate = amount ? undefined : parseAmountLabel(row.estimateLabel);
+    const assetView = asset && tokenView(asset);
+    const label = amount ?? estimate;
     entries.set(idKey(row.id), {
       id: row.id,
       method: row.kind === "cash" ? "cash" : "wallet",
-      asset: asset ? tokenView(asset) : { key: row.id, chain: chain?.name, chainLogo: chain?.logo },
+      asset: {
+        key: row.id,
+        chain: chain?.name,
+        chainLogo: chain?.logo,
+        ...assetView,
+        symbol: assetView?.symbol ?? label?.[2],
+        logo: assetView?.logo ?? (typeof row.tokenLogo === "string" ? row.tokenLogo : undefined),
+      },
       status: row.status,
-      ...(amount ? { amount: amount[1], symbol: amount[2] } : {}),
+      amount: label?.[1],
+      estimated: Boolean(estimate),
       time: row.timestamp,
       href: receiptUrl(chain?.explorerUrl, row.hash) ?? receiptUrl(configuredExplorer, row.hash),
     });
   }
   return [...entries.values()].sort((a, b) => b.time - a.time);
+}
+
+function parseAmountLabel(label: unknown) {
+  return typeof label === "string" ? /^(\d+(?:\.\d+)?)\s+(.+)$/.exec(label) : undefined;
 }

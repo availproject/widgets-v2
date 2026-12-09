@@ -136,7 +136,16 @@ it("formats the signed destination amount and links each record to its own explo
       token: input,
       amountLabel: "1.25 USDT",
     },
-    { id: "pending", kind: "cash", status: "pending", chainId: "EVM_8453", timestamp: 5000 },
+    {
+      id: "pending",
+      kind: "cash",
+      status: "pending",
+      chainId: "EVM_8453",
+      timestamp: 5000,
+      token: output,
+      tokenLogo: "https://logos.example/usdc.png",
+      estimateLabel: "30.371144 USDC",
+    },
   ];
   expect(historyAssetRefs([remote], local)).toContainEqual({ chainId: "EVM_8453", token: output });
   expect(activityEntries([remote], local, catalog)).toMatchObject([
@@ -148,12 +157,18 @@ it("formats the signed destination amount and links each record to its own explo
       sources: [{ symbol: "USDT", chain: "Arbitrum" }],
       href: `https://nexus-v2.mainnet.avail.so/rff/${intentHash}`,
     },
-    { id: "pending", href: undefined },
+    {
+      id: "pending",
+      amount: "30.371144",
+      estimated: true,
+      asset: { symbol: "USDC", logo: "https://logos.example/usdc.png" },
+      href: undefined,
+    },
     {
       id: "session",
       method: "cash",
       amount: "1.25",
-      symbol: "USDT",
+      asset: { symbol: "USDT" },
       href: `https://arbiscan.io/tx/${cashHash}`,
     },
     { id: directHash, href: `https://basescan.org/tx/${directHash}` },
@@ -177,4 +192,11 @@ it("formats the signed destination amount and links each record to its own explo
       explorerUrl: "https://basescan.org/",
     })[0]?.href,
   ).toBe(`https://basescan.org/tx/${directHash}`);
+  const pending = local[2];
+  expect(
+    activityEntries([], [{ ...pending, amountLabel: "30.1234 USDC", status: "confirmed" }])[0],
+  ).toMatchObject({ amount: "30.1234", estimated: false, asset: { symbol: "USDC" } });
+  expect(
+    activityEntries([], [{ ...pending, token: undefined, estimateLabel: undefined }])[0]?.amount,
+  ).toBeUndefined();
 });

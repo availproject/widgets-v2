@@ -18,8 +18,8 @@ export interface HistoryEntry {
   asset?: HistoryToken;
   sources?: readonly HistoryToken[];
   amount?: string;
-  symbol?: string;
   minimum?: boolean;
+  estimated?: boolean;
   href?: string;
 }
 
@@ -35,8 +35,8 @@ function timeLabel(time: number) {
 function HistoryMark({ token, cash = false }: { token?: HistoryToken; cash?: boolean }) {
   return (
     <span className="nx-history-mark" aria-hidden="true">
-      {token?.symbol ? (
-        <AssetLogo label={token.symbol} url={token.logo} />
+      {token?.symbol || token?.logo ? (
+        <AssetLogo label={token.symbol ?? ""} url={token.logo} />
       ) : (
         <span className="nx-figure">
           <Icon name={cash ? "card" : "wallet"} size={19} />
@@ -51,9 +51,9 @@ function HistoryMark({ token, cash = false }: { token?: HistoryToken; cash?: boo
   );
 }
 
-function HistoryCard({ entry }: { entry: HistoryEntry }) {
-  const method = entry.method === "cash" ? "Cash deposit" : "Wallet deposit";
-  const subtitle = entry.minimum ? "Minimum receive" : entry.asset?.chain;
+function HistoryCard({ entry, depositTitle }: { entry: HistoryEntry; depositTitle: string }) {
+  const cash = entry.method === "cash";
+  const subtitle = cash ? `${depositTitle} via Cash` : depositTitle;
   const status = entry.status;
   const tone =
     status === "fulfilled" || status === "confirmed"
@@ -71,15 +71,20 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
     <li>
       <div className="nx-entry">
         <div className="nx-history-asset">
-          <HistoryMark token={entry.asset} cash={entry.method === "cash"} />
+          <HistoryMark token={entry.asset} cash={cash} />
           <div>
             <div className="nx-history-amount">
-              <strong data-amount={entry.amount ? "" : undefined}>
-                {entry.amount ?? entry.symbol ?? entry.asset?.symbol ?? method}
+              <strong
+                data-amount={entry.amount ? "" : undefined}
+                title={entry.estimated ? "Estimated amount" : undefined}
+              >
+                {entry.minimum && <span className="nx-sr">Minimum </span>}
+                {entry.estimated && "≈ "}
+                {entry.amount ?? "—"}
               </strong>
-              {entry.amount && <span>{entry.symbol ?? entry.asset?.symbol}</span>}
+              {entry.asset?.symbol && <span>{entry.asset.symbol}</span>}
             </div>
-            {subtitle && <small className="nx-muted">{subtitle}</small>}
+            <small className="nx-muted">{subtitle}</small>
           </div>
         </div>
         <div className="nx-entry-meta">
@@ -93,7 +98,7 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
           )}
         </div>
       </div>
-      {Boolean(entry.sources?.length || entry.href || entry.amount) && (
+      {Boolean(entry.sources?.length || entry.href) && (
         <div className="nx-history-footer">
           {entry.sources?.length ? (
             <div
@@ -109,9 +114,7 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
               <span>→</span>
               <HistoryMark token={entry.asset} />
             </div>
-          ) : (
-            entry.amount && <small className="nx-muted">{method}</small>
-          )}
+          ) : null}
           {entry.href && <ExternalLink link={{ href: entry.href, label: "View" }} />}
         </div>
       )}
@@ -127,13 +130,21 @@ export interface HistoryIssue {
 
 export interface HistoryProps {
   entries: readonly HistoryEntry[];
+  depositTitle?: string;
   loading?: boolean;
   issues?: readonly HistoryIssue[];
   onBack: () => void;
   onMore?: () => void;
 }
 
-export function History({ entries, loading = false, issues = [], onBack, onMore }: HistoryProps) {
+export function History({
+  entries,
+  depositTitle = "Deposit",
+  loading = false,
+  issues = [],
+  onBack,
+  onMore,
+}: HistoryProps) {
   return (
     <section className="nx-panel nx-history-panel">
       <style>{styles}</style>
@@ -159,7 +170,7 @@ export function History({ entries, loading = false, issues = [], onBack, onMore 
         )}
         <ol className="nx-list nx-history" aria-label="Deposits" aria-busy={loading}>
           {entries.map((entry) => (
-            <HistoryCard key={entry.id} entry={entry} />
+            <HistoryCard key={entry.id} entry={entry} depositTitle={depositTitle} />
           ))}
         </ol>
         {loading && (

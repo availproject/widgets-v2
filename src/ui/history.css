@@ -103,8 +103,7 @@
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
-.nx-history-asset .nx-muted,
-.nx-history-footer .nx-muted {
+.nx-history-asset .nx-muted {
   font-size: 0.75rem;
 }
 .nx-entry-meta {

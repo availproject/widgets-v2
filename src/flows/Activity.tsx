@@ -78,6 +78,10 @@ export default function Activity({ client, account, provider, onBack, config }: 
   return (
     <History
       entries={activityEntries(remote, local, catalog, config.destination)}
+      depositTitle={
+        config.title ??
+        (config.appearance?.appName ? `Deposit to ${config.appearance.appName}` : undefined)
+      }
       loading={nexus.loading || external.loading}
       issues={issues}
       onBack={onBack}
