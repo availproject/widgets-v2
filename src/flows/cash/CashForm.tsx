@@ -10,6 +10,7 @@ import { CashPayment } from "./CashPayment";
 import { CashSelect } from "./CashSelect";
 import styles from "./cash.css?inline";
 import type { CashInitial } from "./catalog";
+import { cashSymbol } from "./model";
 import { useCashPricing } from "./pricing";
 
 interface FormProps extends Pick<DepositFlowProps, "account" | "onBack" | "onClose"> {
@@ -73,12 +74,7 @@ export function CashForm({
     partner,
   });
   const asset = prices.asset;
-  const suffix = asset?.chainCode && `_${asset.chainCode}`;
-  const tokenCode =
-    suffix && asset?.currencyCode.endsWith(suffix)
-      ? asset.currencyCode.slice(0, -suffix.length)
-      : asset?.currencyCode;
-  const symbol = tokenConfig?.symbol ?? tokenCode;
+  const symbol = tokenConfig?.symbol ?? cashSymbol(asset);
   const quote = prices.quote;
   const countryDetails = prices.countries.find((item) => item.countryCode === prices.country);
   const limits = prices.method?.limits;

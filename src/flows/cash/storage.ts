@@ -10,6 +10,7 @@ export interface Payment {
   fundingHash?: Hex;
   directNativeReceipt?: boolean;
   receivedLabel?: string;
+  estimateLabel?: string;
   deposit?: Checkpoint;
   confirmed?: Hex;
 }
