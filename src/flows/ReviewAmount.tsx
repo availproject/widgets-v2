@@ -29,10 +29,12 @@ export function ReviewAmount({
       </style>
       <p>{label}</p>
       <div className="nx-terminal-value" title={`${output.amount} ${output.symbol}`}>
-        {approximate ? "~" : ""}
-        <AnimatedAmount
-          value={amount === "0" && /[1-9]/.test(output.amount) ? output.amount : amount}
-        />
+        <span>
+          {approximate ? "~" : ""}
+          <AnimatedAmount
+            value={amount === "0" && /[1-9]/.test(output.amount) ? output.amount : amount}
+          />
+        </span>
         <b>{output.symbol}</b>
       </div>
       {output.value !== undefined && (

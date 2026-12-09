@@ -3,6 +3,7 @@ import { formatUnits } from "viem";
 import type { ProviderId } from "../api/types";
 import { AssetLogo } from "../ui/AssetLogo";
 import { DetailsTip } from "../ui/DetailsTip";
+import { Icon } from "../ui/Screen";
 import { formatUsd } from "./portfolio-usd";
 import { reviewedContract } from "./quote";
 import styles from "./review.css?inline";
@@ -93,19 +94,20 @@ function Row({
   );
 }
 export function SpendDisclosure({ values }: { values: ReviewValues }) {
+  if (!values.sources.length) return null;
   return (
-    <details className="nx-progress-spend">
-      <summary aria-label="View source tokens breakdown">
-        You Spend
+    <details className="nx-progress-spend nx-disclosure">
+      <summary>
+        <span className="nx-progress-spend-tokens">
+          {values.sources.slice(0, 3).map((s) => (
+            <AssetLogo key={s.key} label={s.symbol} url={s.logo} />
+          ))}
+        </span>
+        <span>You spend</span>
         <strong>
           {values.sourceUsd?.replace(/\.00$/, "") ?? values.sources.map((s) => s.symbol).join(", ")}
         </strong>
-        <span>
-          {values.sources.slice(0, 3).map((s) => (
-            <AssetLogo key={s.key} label={s.symbol} url={s.logo} />
-          ))}{" "}
-          ⌄
-        </span>
+        <Icon name="down" size={16} />
       </summary>
       <div className="nx-review-extra">
         <SourceRows values={values} />

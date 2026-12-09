@@ -38,6 +38,26 @@
 .nx-terminal-amount small:has(.nx-asset-logo) {
   font-size: 11px;
 }
+.nx-progress-summary .nx-terminal-amount {
+  padding-block: 8px;
+}
+.nx-progress-summary .nx-terminal-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 6px;
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+.nx-progress-summary .nx-terminal-value .nx-digit-window {
+  vertical-align: -0.14em;
+}
+.nx-progress-summary .nx-terminal-value b {
+  margin: 0;
+  font-size: 14px;
+}
 .nx-reference {
   border-block-start: 1px solid var(--line);
   font-size: 14px;

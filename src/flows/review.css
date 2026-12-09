@@ -121,7 +121,7 @@
 .nx-review-page .nx-review .nx-detail-label {
   color: var(--accent-text);
 }
-.nx-review-page .nx-review summary:hover {
+:is(.nx-review-page .nx-review, .nx-progress-spend) summary:hover {
   background-color: var(--hover);
 }
 .nx-detail-label i,
@@ -278,38 +278,56 @@
   border: 0;
 }
 .nx-progress-spend {
-  position: relative;
-  text-align: center;
-  color: var(--muted);
-  font-size: 14px;
+  border-radius: 14px;
+  background: var(--band);
 }
 .nx-progress-spend summary {
   display: grid;
-  justify-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border-radius: inherit;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   list-style: none;
 }
-.nx-progress-spend strong {
-  font: 300 36px / 42px var(--nx-body-font);
-  letter-spacing: -0.03em;
-  color: var(--ink);
+.nx-progress-spend summary::-webkit-details-marker {
+  display: none;
 }
-.nx-progress-spend summary > span {
+.nx-progress-spend strong {
+  font: 500 20px / 1.25 var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.nx-progress-spend-tokens {
   display: flex;
   align-items: center;
 }
 .nx-progress-spend summary .nx-asset-logo {
   border: 2px solid var(--card);
-  border-radius: 100%;
-  width: 24px;
-  height: 24px;
-  margin-inline-start: -5px;
+  border-radius: 50%;
+  flex: 0 0 24px;
+  inline-size: 24px;
+  block-size: 24px;
+}
+.nx-progress-spend-tokens .nx-asset-logo + .nx-asset-logo {
+  margin-inline-start: -6px;
+}
+.nx-progress-spend summary > svg {
+  color: var(--muted);
+  transition: transform 220ms ease;
+}
+.nx-progress-spend[open] summary > svg {
+  transform: rotate(180deg);
 }
 .nx-progress-spend .nx-review-extra {
   text-align: start;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  margin: 6px;
+  border-block-start: 1px solid var(--line);
+  padding: 8px 12px;
+  background: transparent;
 }
 .nx-result-panel:has(.nx-review) .nx-outcome {
   padding: 0 8px 12px;

@@ -39,7 +39,7 @@ export function Progress({
   const [expanded, setExpanded] = useState(false);
   const stepsId = useId();
   const focused = current ?? steps.find((s) => s.status === "pending") ?? steps[steps.length - 1];
-  const visible = spend && !expanded && focused ? [focused] : steps;
+  const compact = Boolean(spend) && !expanded;
   return (
     <section className="nx-panel nx-progress-panel">
       <style>{styles}</style>
@@ -54,28 +54,40 @@ export function Progress({
       </div>
       <div className="nx-progress-steps">
         <ol id={stepsId} className="nx-list nx-progress" aria-label="Transaction steps">
-          {visible.map((step) => (
-            <li
-              key={step.id}
-              data-status={step.status}
-              aria-current={step.status === "active" ? "step" : undefined}
-            >
-              <span aria-hidden="true" className="nx-step-mark">
-                {step.status === "complete" && <Icon name="check" size={16} />}
-                {step.status === "error" && <Icon name="alert" size={17} />}
-              </span>
-              <div className="nx-copy">
-                <strong>
-                  {step.label}
-                  {step.description && (
-                    <span className="nx-sr"> — {statusLabels[step.status]}</span>
-                  )}
-                </strong>
-                <small>{step.description ?? statusLabels[step.status]}</small>
-                {step.link && <ExternalLink link={step.link} />}
-              </div>
-            </li>
-          ))}
+          {steps.map((step) => {
+            const folded = compact && step !== focused;
+            return (
+              <li
+                key={step.id}
+                data-status={step.status}
+                data-folded={folded || undefined}
+                aria-hidden={folded || undefined}
+                ref={(row) => {
+                  if (row) row.inert = folded;
+                }}
+                aria-current={step.status === "active" ? "step" : undefined}
+              >
+                <div className="nx-step-fold">
+                  <div className="nx-step-row">
+                    <span aria-hidden="true" className="nx-step-mark">
+                      {step.status === "complete" && <Icon name="check" size={16} />}
+                      {step.status === "error" && <Icon name="alert" size={17} />}
+                    </span>
+                    <div className="nx-copy">
+                      <strong>
+                        {step.label}
+                        {step.description && (
+                          <span className="nx-sr"> — {statusLabels[step.status]}</span>
+                        )}
+                      </strong>
+                      <small>{step.description ?? statusLabels[step.status]}</small>
+                      {step.link && <ExternalLink link={step.link} />}
+                    </div>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
         </ol>
         {spend && steps.length > 1 && (
           <button
