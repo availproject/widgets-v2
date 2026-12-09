@@ -74,7 +74,9 @@ function HistoryCard({ entry }: { entry: HistoryEntry }) {
           <HistoryMark token={entry.asset} cash={entry.method === "cash"} />
           <div>
             <div className="nx-history-amount">
-              <strong>{entry.amount ?? entry.symbol ?? entry.asset?.symbol ?? method}</strong>
+              <strong data-amount={entry.amount ? "" : undefined}>
+                {entry.amount ?? entry.symbol ?? entry.asset?.symbol ?? method}
+              </strong>
               {entry.amount && <span>{entry.symbol ?? entry.asset?.symbol}</span>}
             </div>
             {subtitle && <small className="nx-muted">{subtitle}</small>}
@@ -136,40 +138,43 @@ export function History({ entries, loading = false, issues = [], onBack, onMore 
     <section className="nx-panel nx-history-panel">
       <style>{styles}</style>
       <ScreenHeader title="Transaction History" onBack={onBack} />
-      {issues.map((issue) => (
-        <div className="nx-feedback" role="alert" key={issue.retryLabel}>
-          {issue.message}
-          <button type="button" className="nx-secondary" onClick={issue.onRetry}>
-            {issue.retryLabel}
-          </button>
-        </div>
-      ))}
-      {!entries.length && !loading && !issues.length && (
-        <div className="nx-history-empty">
-          <span className="nx-figure">
-            <Icon name="history" />
-          </span>
-          <h3>No deposits yet</h3>
-          <p className="nx-muted">Your deposits will appear here.</p>
-        </div>
-      )}
-      <ol className="nx-list nx-history" aria-label="Deposits" aria-busy={loading}>
-        {entries.map((entry) => (
-          <HistoryCard key={entry.id} entry={entry} />
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to focus and scroll the history, including records without links. */}
+      <section className="nx-history-scroll" aria-label="Deposit history" tabIndex={0}>
+        {issues.map((issue) => (
+          <div className="nx-feedback" role="alert" key={issue.retryLabel}>
+            {issue.message}
+            <button type="button" className="nx-secondary" onClick={issue.onRetry}>
+              {issue.retryLabel}
+            </button>
+          </div>
         ))}
-      </ol>
-      {loading && (
-        <p className="nx-feedback nx-muted" role="status">
-          Loading deposits…
-        </p>
-      )}
-      {onMore && (
-        <div className="nx-actions">
-          <button type="button" className="nx-secondary" onClick={onMore}>
-            Load more deposits
-          </button>
-        </div>
-      )}
+        {!entries.length && !loading && !issues.length && (
+          <div className="nx-history-empty">
+            <span className="nx-figure">
+              <Icon name="history" />
+            </span>
+            <h3>No deposits yet</h3>
+            <p className="nx-muted">Your deposits will appear here.</p>
+          </div>
+        )}
+        <ol className="nx-list nx-history" aria-label="Deposits" aria-busy={loading}>
+          {entries.map((entry) => (
+            <HistoryCard key={entry.id} entry={entry} />
+          ))}
+        </ol>
+        {loading && (
+          <p className="nx-feedback nx-muted" role="status">
+            Loading deposits…
+          </p>
+        )}
+        {onMore && (
+          <div className="nx-actions">
+            <button type="button" className="nx-secondary" onClick={onMore}>
+              Load more deposits
+            </button>
+          </div>
+        )}
+      </section>
     </section>
   );
 }

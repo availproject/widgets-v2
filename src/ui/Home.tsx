@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { FundingLogos } from "./FundingLogos";
 import styles from "./home.css?inline";
-import { Icon, ScreenHeader } from "./Screen";
+import { HistoryButton, Icon, ScreenHeader } from "./Screen";
 
 const balanceDescription =
   "USD value of supported holdings available for funding after native gas reserves.";
@@ -13,6 +13,7 @@ interface HomeProps {
   cashEnabled?: boolean;
   onWallet: () => void;
   onCash: () => void;
+  onHistory?: () => void;
   onChangeToken?: () => void;
   selectedMethod?: "wallet" | "cash";
   onMethodChange?: (method: "wallet" | "cash") => void;
@@ -27,6 +28,7 @@ export function Home({
   cashEnabled = false,
   onWallet,
   onCash,
+  onHistory,
   onChangeToken,
   selectedMethod,
   onMethodChange,
@@ -46,7 +48,11 @@ export function Home({
   return (
     <section className="nx-panel nx-home">
       <style>{styles}</style>
-      <ScreenHeader title={title} description="Select a funding method" />
+      <ScreenHeader
+        title={title}
+        description="Select a funding method"
+        action={<HistoryButton onClick={onHistory} />}
+      />
       {onChangeToken && (
         <button type="button" className="nx-token-change" onClick={onChangeToken}>
           Change deposit token <Icon name="right" size={16} />

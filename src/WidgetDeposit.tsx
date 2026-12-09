@@ -117,7 +117,7 @@ export function WidgetDeposit({
     if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
   }, [method, config.onramp?.enabled, navigation]);
   const home = () => {
-    navigation.navigate();
+    navigation.navigate("home", page === "history" ? method : undefined);
   };
   const choose = (choice: FundingMethod) => {
     void navigation.choose(
@@ -172,8 +172,9 @@ export function WidgetDeposit({
     [account, api.client, onAction, page, onStart],
   );
   const openHistory = () => {
+    if (page === "history") return;
     onAction("history.opened");
-    navigation.navigate("history");
+    navigation.navigate("history", page === "home" ? method : undefined);
   };
   const choosingDestination = destinationPickerFor === identity;
   const changeToken =
@@ -231,7 +232,7 @@ export function WidgetDeposit({
       : undefined;
   const fundingScreen =
     account && wallet.provider && api.client ? (
-      <FundingHome {...homeProps} account={account} client={api.client} />
+      <FundingHome {...homeProps} account={account} client={api.client} onHistory={openHistory} />
     ) : (
       <Home {...homeProps} balanceLabel={account ? "Unavailable" : undefined} />
     );
