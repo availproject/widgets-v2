@@ -148,7 +148,7 @@
   grid-template-rows: 1fr;
   animation: nx-spend-enter 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
-:where(.nx-spend-presence:not([data-exiting="true"])) .nx-spend-row {
+:where(.nx-spend-presence) .nx-spend-row {
   animation: nx-source-highlight 600ms cubic-bezier(0.23, 1, 0.32, 1) 250ms backwards;
 }
 @keyframes nx-source-highlight {
@@ -160,29 +160,11 @@
   min-height: 0;
   overflow: hidden;
 }
-.nx-spend-presence[data-exiting="true"] {
-  pointer-events: none;
-  animation: nx-spend-exit 350ms cubic-bezier(0.2, 0, 0, 1) both;
-}
 @keyframes nx-spend-enter {
   from {
     grid-template-rows: 0fr;
     opacity: 0;
     transform: translateY(-4px);
-  }
-}
-@keyframes nx-spend-exit {
-  0% {
-    opacity: 1;
-    grid-template-rows: 1fr;
-  }
-  43% {
-    opacity: 0;
-    grid-template-rows: 1fr;
-  }
-  100% {
-    opacity: 0;
-    grid-template-rows: 0fr;
   }
 }
 .nx-spend-row {
@@ -397,33 +379,6 @@
   font: 500 12px / 16px var(--nx-body-font);
   padding: 5px 8px;
 }
-.nx-spend-select {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  width: 100%;
-  padding: 12px;
-  border: 0;
-  background: transparent;
-  color: var(--accent-text);
-  font: 500 16px / 20px var(--nx-body-font);
-}
-.nx-spend-plus {
-  width: 40px;
-  height: 40px;
-  border: 1.5px dashed var(--accent);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-}
-.nx-spend-select:is(:hover, :focus-visible) .nx-spend-plus {
-  background: var(--accent-tint);
-}
-.nx-spend-select:active .nx-spend-plus {
-  transform: scale(0.95);
-}
 .nx-spend-fees,
 .nx-spend-fees > .nx-fee-group {
   display: flex;
@@ -504,13 +459,12 @@
     .nx-input-receive,
     legend,
     .nx-spend-row[data-expanded="false"],
-    .nx-spend-select,
     .nx-spend-fees,
     .nx-primary
   ) {
   opacity: 0.15;
 }
-.nx-input-screen :is(.nx-input-receive, legend, .nx-spend-select, .nx-spend-fees, .nx-primary) {
+.nx-input-screen :is(.nx-input-receive, legend, .nx-spend-fees, .nx-primary) {
   transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .nx-input-screen .nx-balance-freshness {
@@ -545,10 +499,7 @@
     animation: none;
     transition: none;
   }
-  .nx-input-screen :where(.nx-spend-presence:not([data-exiting="true"])) .nx-spend-row {
+  .nx-input-screen :where(.nx-spend-presence) .nx-spend-row {
     animation: none;
-  }
-  .nx-spend-presence[data-exiting="true"] {
-    display: none;
   }
 }
