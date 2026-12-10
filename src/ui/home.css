@@ -61,7 +61,10 @@
 .nx-method:not(:last-child) {
   border-block-end: 1px solid var(--method-line);
 }
-@media (hover: hover) {
+.nx-method:active {
+  background-color: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
   .nx-method:hover {
     background-color: light-dark(rgb(0 0 0 / 2%), rgb(255 255 255 / 3%));
   }
@@ -125,8 +128,10 @@
     color 150ms ease,
     box-shadow 150ms ease;
 }
-.nx-home .nx-primary:hover:enabled {
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .nx-home .nx-primary:hover:enabled:not(:active) {
+    filter: none;
+  }
 }
 .nx-home .nx-primary:disabled {
   background: light-dark(#f3f3f3, #292928);

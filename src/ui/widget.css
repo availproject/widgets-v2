@@ -149,6 +149,9 @@
 .nx-frame button:disabled {
   cursor: default;
 }
+.nx-frame :where(button, a[href], summary) {
+  touch-action: manipulation;
+}
 .nx-frame :focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 3px;
@@ -224,9 +227,6 @@
   width: 16px;
   height: 16px;
 }
-.nx-icon:hover {
-  background-color: var(--line);
-}
 .nx-primary,
 .nx-secondary {
   display: flex;
@@ -254,9 +254,22 @@
   color: var(--ink);
   background: var(--fill);
 }
-.nx-primary:hover:enabled,
-.nx-secondary:hover:enabled {
+.nx-frame :where(button, a[href], summary):active:not(:disabled) {
   filter: brightness(0.94);
+}
+@media (hover: hover) and (pointer: fine) {
+  .nx-icon:hover {
+    background-color: var(--line);
+  }
+  :is(.nx-primary, .nx-secondary):hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+}
+@media (pointer: coarse) {
+  .nx-frame :is(button, summary, .nx-link):not(:disabled) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
 }
 .nx-panel .nx-primary {
   min-height: var(--primary-height, 56px);
