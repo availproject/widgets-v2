@@ -158,7 +158,7 @@ export function AssetSelector({
             id={searchId}
             type="search"
             aria-label="Search token or chain"
-            placeholder="Search token or chain"
+            placeholder="Token or chain"
             value={search}
             disabled={loading}
             autoComplete="off"

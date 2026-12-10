@@ -43,6 +43,8 @@
 .nx-review-ends :where(b) small {
   display: inline;
   margin-inline-start: 4px;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .nx-review-ends i {
   display: flex;
@@ -121,8 +123,10 @@
 .nx-review-page .nx-review .nx-detail-label {
   color: var(--accent-text);
 }
-:is(.nx-review-page .nx-review, .nx-progress-spend) summary:hover {
-  background-color: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  :is(.nx-review-page .nx-review, .nx-progress-spend) summary:hover {
+    background-color: var(--hover);
+  }
 }
 .nx-detail-label i,
 .nx-review-route summary::after {
@@ -228,6 +232,17 @@
 }
 .nx-review-page > [role="status"] {
   color: var(--warn);
+}
+@container (max-width: 420px) {
+  .nx-review-ends b {
+    display: block;
+  }
+  .nx-review-ends :where(b) small {
+    display: block;
+    margin-inline-start: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 @container (max-width: 340px) {
   .nx-review-card .nx-header {

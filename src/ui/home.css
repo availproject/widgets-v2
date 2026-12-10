@@ -158,6 +158,8 @@
   font-size: 14px;
   font-weight: 500;
 }
-.nx-token-change:hover {
-  background: var(--line);
+@media (hover: hover) and (pointer: fine) {
+  .nx-token-change:hover {
+    background: var(--line);
+  }
 }

@@ -40,3 +40,19 @@
 .nx-editor-card .nx-spend-clock circle {
   transition: stroke-dashoffset 250ms linear;
 }
+@media (pointer: coarse) {
+  .nx-editor-card .nx-header {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .nx-editor-card .nx-header .nx-icon {
+    padding: 6px;
+  }
+  .nx-editor-card .nx-header .nx-icon::before {
+    content: none;
+  }
+  .nx-editor-card .nx-spend-clock {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}

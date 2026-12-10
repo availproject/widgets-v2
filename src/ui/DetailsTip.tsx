@@ -4,10 +4,12 @@ export function DetailsTip({
   label,
   children,
   trigger,
+  showIcon = trigger === undefined || trigger === null,
 }: {
   label: string;
   children: ReactNode;
   trigger?: ReactNode;
+  showIcon?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -55,7 +57,8 @@ export function DetailsTip({
           setOpen(!pinned);
         }}
       >
-        {trigger ?? (
+        {trigger}
+        {showIcon && (
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
             <path d="M8 7.2V11" stroke="currentColor" strokeLinecap="round" strokeWidth="1.3" />

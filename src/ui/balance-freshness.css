@@ -26,8 +26,10 @@
   color: var(--accent-text);
   background: transparent;
 }
-.nx-refresh-balances:hover {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .nx-refresh-balances:hover {
+    background: var(--fill);
+  }
 }
 
 .nx-balance-freshness[data-fresh="true"] {
@@ -44,4 +46,9 @@
   min-height: 26px;
   padding: 3px 5px;
   font-size: 12px;
+}
+@media (pointer: coarse) {
+  .nx-balance-freshness[data-fresh="true"] .nx-refresh-balances {
+    min-height: 44px;
+  }
 }

@@ -131,8 +131,13 @@
   font-weight: 500;
   text-decoration: none;
 }
-.nx-history-footer .nx-link:is(:hover, :focus-visible) {
+.nx-history-footer .nx-link:is(:active, :focus-visible) {
   text-decoration: underline;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nx-history-footer .nx-link:hover {
+    text-decoration: underline;
+  }
 }
 .nx-history-route,
 .nx-history-sources {
@@ -193,12 +198,20 @@
   font-size: 16px;
   font-weight: 600;
 }
-@media (max-width: 360px) {
+.nx-history-panel {
+  container-type: inline-size;
+}
+@container (max-width: 340px) {
   .nx-history > li {
     padding: 14px;
   }
   .nx-entry,
   .nx-history-asset {
     gap: 8px;
+  }
+}
+@media (pointer: coarse) {
+  .nx-history-footer .nx-link {
+    justify-content: end;
   }
 }
