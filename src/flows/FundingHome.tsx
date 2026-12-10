@@ -19,11 +19,10 @@ export function FundingHome({
     [balanceData],
   );
   const lastKnown = balanceStatus.stale && balanceStatus.updatedAt !== undefined;
-  const qualifiers = [portfolio?.partial && "partial", lastKnown && "last known"].filter(Boolean);
   let label = "Unavailable";
   if (portfolio?.total !== undefined) {
     label = formatUsd(portfolio.total);
-    if (qualifiers.length) label += ` (${qualifiers.join(", ")})`;
+    if (lastKnown) label += " (last known)";
   }
   return (
     <Home

@@ -53,12 +53,12 @@ it("requests portfolio data immediately for a connected account without needing 
 it.each([
   { name: "complete", balances: [usdc], errored: false, label: "$93.25" },
   { name: "empty", balances: [], errored: false, label: "$0.00" },
-  { name: "partial chains", balances: [usdc], errored: true, label: "$93.25 (partial)" },
+  { name: "partial chains", balances: [usdc], errored: true, label: "$93.25" },
   {
     name: "unpriced holding",
     balances: [usdc, unpriced],
     errored: false,
-    label: "$93.25 (partial)",
+    label: "$93.25",
   },
   { name: "all unpriced", balances: [unpriced], errored: false, label: "Unavailable" },
   { name: "empty partial", balances: [], errored: true, label: "Unavailable" },
