@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { BalanceFreshness } from "../../ui/BalanceFreshness";
+import editorStyles from "../../ui/deposit-editor.css?inline";
 import { QuoteClock } from "../../ui/QuoteClock";
 import { HistoryButton, Icon, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
@@ -126,7 +127,7 @@ function AmountForm({
   const symbol = catalog?.token.symbol ?? props.config.destinationToken?.symbol;
   return (
     <div className="nx-funding-sheet-host nx-output-host">
-      <style>{styles}</style>
+      <style>{editorStyles + styles}</style>
       <form
         className="nx-output-screen"
         inert={Boolean(catalog && picker)}
