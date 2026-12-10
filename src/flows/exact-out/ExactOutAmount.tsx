@@ -155,10 +155,7 @@ export function ExactOutAmount({
           title="Refresh balances"
         >
           Total balance{" "}
-          <strong>
-            {portfolio?.total === undefined ? "—" : formatUsd(portfolio.total)}
-            {portfolio?.total !== undefined && portfolio.partial && " (partial)"}
-          </strong>
+          <strong>{portfolio?.total === undefined ? "—" : formatUsd(portfolio.total)}</strong>
         </button>
         <span>
           Balance:{" "}
