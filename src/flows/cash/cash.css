@@ -99,9 +99,6 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.nx-cash-select:enabled:hover {
-  background: var(--hover);
-}
 .nx-cash-select[data-variant="edit"] {
   padding-inline: 12px;
   border: 0;
@@ -264,8 +261,30 @@
   color: var(--muted);
   font-size: 12px;
 }
-.nx-cash-choices button:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .nx-cash-select:enabled:hover,
+  .nx-cash-choices button:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .nx-cash-editor .nx-header,
+  .nx-cash-header-actions {
+    gap: 4px;
+  }
+  .nx-cash-editor .nx-header .nx-icon {
+    padding: 6px;
+  }
+  .nx-cash-editor .nx-heading h2 {
+    line-height: 1.2;
+  }
+  .nx-cash-money input,
+  .nx-cash-search {
+    min-height: 44px;
+  }
+  .nx-cash-search {
+    font-size: 16px;
+  }
 }
 .nx-cash-choices button[aria-pressed="true"] svg {
   color: var(--accent-text);
