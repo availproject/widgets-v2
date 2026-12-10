@@ -1,6 +1,31 @@
 import { ApiError } from "../../api/errors";
-import type { SessionBody } from "./api";
+import type { CashSession, SessionBody } from "./api";
 import type { Payment } from "./storage";
+
+export function closedPaymentStatus(session?: CashSession) {
+  switch (session?.state) {
+    case "FAILED":
+      return session.meldStatus?.trim().toUpperCase() === "AUTHORIZATION_EXPIRED"
+        ? "expired"
+        : "failed";
+    case "CANCELLED":
+      return "cancelled";
+    case "REFUNDED":
+      return "refunded";
+  }
+}
+
+export function canDiscardPayment(payment: Payment, session?: CashSession) {
+  if (payment.fundingHash || payment.confirmed || payment.deposit) return false;
+  if (!session) return !payment.sessionId;
+  return (
+    payment.sessionId === session.sessionId &&
+    payment.body.provider === session.provider &&
+    !session.transaction?.txHash &&
+    (Boolean(closedPaymentStatus(session)) ||
+      (session.state === "AWAITING_USER" && !session.transaction))
+  );
+}
 
 export function recoverPayment(
   read: () => Payment | undefined,

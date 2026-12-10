@@ -18,7 +18,7 @@ import type { CashClient, CashQuote, CashSession, Selection } from "./api";
 import { cashCheckoutUrl, openCashWindow } from "./checkout-window";
 import { confirmedFunding } from "./funding";
 import { cashSymbol, rawCashAmount, returnUrl } from "./model";
-import { definitiveCreationFailure } from "./recover";
+import { canDiscardPayment, closedPaymentStatus, definitiveCreationFailure } from "./recover";
 import type { Payment, paymentStore } from "./storage";
 
 export interface FundingPreview {
@@ -152,6 +152,31 @@ export function paymentActions({
       if (!handedOff) popup?.close();
     });
   }
+  function discard() {
+    if (!payment) return;
+    return perform("onramp", async (signal) => {
+      const latest = payment.sessionId ? await api.status(payment.sessionId, signal) : undefined;
+      signal.throwIfAborted();
+      const saved = store.read();
+      if (saved?.key !== payment.key || !canDiscardPayment(saved, latest))
+        throw new Error(
+          "This checkout can no longer be reset. Check its status with your provider.",
+        );
+
+      store.clear();
+      setPayment(undefined);
+      const closed = closedPaymentStatus(latest);
+      if (latest) {
+        recordLocalDeposit(account, {
+          id: latest.sessionId,
+          kind: "cash",
+          chainId: String(destination.chainId),
+          status: closed ?? "abandoned",
+        });
+      }
+      if (!closed) onAction("cancel");
+    });
+  }
   function deposit(prepareOnly = false) {
     if (!payment || !session || payment.confirmed) return;
     void perform("deposit", async (signal) => {
@@ -272,5 +297,5 @@ export function paymentActions({
     });
   }
 
-  return { openSession, start, deposit };
+  return { openSession, start, deposit, discard };
 }

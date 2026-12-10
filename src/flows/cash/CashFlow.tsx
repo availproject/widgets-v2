@@ -10,7 +10,7 @@ import { createCashClient } from "./api";
 import { CashForm } from "./CashForm";
 import { type FundingPreview, paymentActions } from "./operations";
 import { PaymentStage } from "./PaymentStage";
-import { paymentError, recoverPayment } from "./recover";
+import { canDiscardPayment, closedPaymentStatus, paymentError, recoverPayment } from "./recover";
 import { type Payment, paymentStore } from "./storage";
 import { useSession } from "./useSession";
 
@@ -59,21 +59,17 @@ function Checkout({
   const { session } = tracker;
   const failed = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (
-      !session ||
-      !["FAILED", "REFUNDED", "CANCELLED"].includes(session.state) ||
-      failed.current === session.sessionId
-    )
-      return;
+    const status = closedPaymentStatus(session);
+    if (!session || !status || failed.current === session.sessionId) return;
     failed.current = session.sessionId;
     recordLocalDeposit(account, {
       id: session.sessionId,
       kind: "cash",
       chainId: String(destination.chainId),
-      status: "failed",
+      status,
     });
     onError?.(
-      `The payment provider reported ${session.state.toLowerCase()}. Check the payment reference before trying again.`,
+      `The payment provider reported ${status}. Check the payment reference before trying again.`,
     );
     onAction("onramp.failed");
   }, [session, account, destination.chainId, onAction, onError]);
@@ -123,7 +119,7 @@ function Checkout({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
-  const { openSession, start, deposit } = paymentActions({
+  const { openSession, start, deposit, discard } = paymentActions({
     api,
     store,
     persist,
@@ -181,11 +177,7 @@ function Checkout({
         error={error ?? tracker.error}
         busy={busy}
         depositHash={payment.confirmed}
-        onDiscard={() => {
-          store.clear();
-          setPayment(undefined);
-          setError(undefined);
-        }}
+        onDiscard={discard}
         onRecover={() =>
           void perform("onramp", async (signal) => {
             await openSession(payment, signal);
@@ -200,9 +192,19 @@ function Checkout({
         onDone={() => {
           if (
             payment.confirmed ||
-            (session && ["FAILED", "CANCELLED", "REFUNDED"].includes(session.state))
-          )
-            store.clear();
+            (closedPaymentStatus(session) && canDiscardPayment(payment, session))
+          ) {
+            try {
+              const saved = store.read();
+              if (
+                saved?.key === payment.key &&
+                (saved.confirmed || canDiscardPayment(saved, session))
+              )
+                store.clear();
+            } catch {
+              // The next visit can still recover the checkout if the browser blocks cleanup.
+            }
+          }
           onBack();
         }}
       />

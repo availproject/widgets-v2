@@ -179,6 +179,12 @@
 .nx-cash-payment-detail summary::-webkit-details-marker {
   display: none;
 }
+.nx-cash-reset {
+  margin-block-start: 8px;
+}
+.nx-cash-reset summary::-webkit-details-marker {
+  display: none;
+}
 .nx-cash-payment-detail summary span {
   color: var(--accent-text);
 }

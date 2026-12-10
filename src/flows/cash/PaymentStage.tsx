@@ -8,6 +8,7 @@ import type { CashSession } from "./api";
 import styles from "./cash.css?inline";
 import { cashCheckoutUrl } from "./checkout-window";
 import type { FundingPreview } from "./operations";
+import { canDiscardPayment, closedPaymentStatus } from "./recover";
 import type { Payment } from "./storage";
 
 export interface StageProps {
@@ -35,7 +36,6 @@ const progressText = {
   SETTLING: "Tokens are on their way to your wallet.",
   SETTLED: "Your provider confirmed the purchase.",
 } as const;
-const terminal = { FAILED: "failed", CANCELLED: "cancelled", REFUNDED: "refunded" } as const;
 export function PaymentStage({
   payment,
   landsAtWallet,
@@ -57,6 +57,8 @@ export function PaymentStage({
   const [reconciled, setReconciled] = useState(false);
   const checkout = cashCheckoutUrl(session);
   const state = session?.state;
+  const closed = closedPaymentStatus(session);
+  const canDiscard = canDiscardPayment(payment, session);
   const txLink = (hash?: Hex) =>
     explorerUrl && hash
       ? { label: "View transaction", href: `${explorerUrl.replace(/\/+$/, "")}/tx/${hash}` }
@@ -86,17 +88,19 @@ export function PaymentStage({
         onDone={onDone}
       />
     );
-  if (state && state in terminal)
+  if (closed)
     return (
       <Result
         cashArtwork
         status="failure"
-        title={`Payment ${terminal[state as keyof typeof terminal]}`}
-        message="Check this payment with your provider before making another purchase."
+        title={`Payment ${closed}`}
+        message={error ?? "Check this payment with your provider before making another purchase."}
         details={[
           { label: "Provider", value: payment.body.provider },
           { label: "Payment reference", value: payment.sessionId ?? payment.key },
         ]}
+        onRetry={canDiscard ? onDiscard : undefined}
+        retryLabel="Start a new payment"
         onDone={onDone}
       />
     );
@@ -236,12 +240,26 @@ export function PaymentStage({
                 Waiting for the provider link…
               </p>
             ))}
+          {paying && canDiscard && (
+            <details className="nx-cash-reset nx-disclosure">
+              <summary className="nx-secondary">Start over</summary>
+              <div>
+                <p className="nx-feedback nx-muted">
+                  Close the provider tab first. Start over only if you did not authorize payment.
+                  This resets the saved checkout in this browser.
+                </p>
+                <button type="button" className="nx-secondary" disabled={busy} onClick={onDiscard}>
+                  I didn’t pay. Start over
+                </button>
+              </div>
+            </details>
+          )}
           {canRecover && (
             <button type="button" className="nx-primary" onClick={onRecover}>
               Recover this payment session
             </button>
           )}
-          {canRecover && error && (
+          {canRecover && canDiscard && error && (
             <details>
               <summary>Unable to recover?</summary>
               <p>
@@ -259,7 +277,7 @@ export function PaymentStage({
               <button
                 type="button"
                 className="nx-secondary"
-                disabled={!reconciled}
+                disabled={!reconciled || busy}
                 onClick={onDiscard}
               >
                 Clear this attempt

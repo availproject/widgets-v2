@@ -59,6 +59,7 @@ export type SessionBody = CashRequest & { provider: string; returnUrl: string };
 export interface CashSession {
   sessionId: string;
   provider: string;
+  meldStatus?: string | null;
   widgetUrl: string | null;
   fallbackWidgetUrl: string | null;
   state:
