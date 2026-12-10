@@ -13,8 +13,6 @@ import { widgetError } from "./api/errors";
 import { notifyHost } from "./compat/host-events";
 import type { DepositDestinationToken, ResolvedWidgetConfig } from "./config.js";
 import type { WidgetAction } from "./diagnostics/actions";
-import { createWidgetLogger } from "./diagnostics/logger";
-import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
 import { cashFlow } from "./flows/cash/entry";
 import {
@@ -28,6 +26,8 @@ import { FundingHome } from "./flows/FundingHome";
 import { IntentRecoveryGate } from "./flows/IntentRecoveryGate";
 import { useWallet } from "./NexusProvider";
 import type { NexusWidgetProps } from "./NexusWidget";
+import { observeFetch } from "./observability/requests";
+import { useTransport } from "./observability/useTransport";
 import { useStore } from "./store";
 import { DepositScreenMotion } from "./ui/DepositScreenMotion";
 import { Home } from "./ui/Home";
@@ -71,10 +71,11 @@ export function WidgetDeposit({
   const wallet = useWallet();
   const identifiedHost = Boolean(config.clientId?.trim()) || wallet.explicitIdentity;
   const requireIdentity = documented || wallet.providerConfigured;
-  const disabled = wallet.config.observability.disableLogging;
-  const telemetry = disabled || (requireIdentity && !identifiedHost) ? undefined : config.telemetry;
-  const onAction = useMemo(() => createTransport(telemetry), [telemetry]);
-  const log = useMemo(() => createWidgetLogger(config.diagnostics), [config.diagnostics]);
+  const onAction = useTransport(
+    requireIdentity && !identifiedHost ? undefined : config.telemetry,
+    config.diagnostics,
+    wallet.config.observability.disableLogging,
+  );
   const flowConfig = useMemo(
     () => ({ ...config, apiBaseUrl: baseUrl, clientId }),
     [config, baseUrl, clientId],
@@ -92,17 +93,17 @@ export function WidgetDeposit({
       return {
         client: createIntentClient({
           baseUrl,
+          fetch: onAction.request ? observeFetch(onAction.request) : undefined,
           clientId,
         }),
       };
     } catch (e) {
       return { error: widgetError(e) };
     }
-  }, [baseUrl, clientId]);
+  }, [baseUrl, clientId, onAction]);
   useEffect(() => {
     onAction("widget.opened");
-    if (!disabled) log("info", "widget.opened");
-  }, [disabled, log, onAction]);
+  }, [onAction]);
   useEffect(() => {
     if (account) onAction("wallet.connected");
   }, [onAction, account]);
@@ -117,6 +118,7 @@ export function WidgetDeposit({
     if (method === "cash" && !config.onramp?.enabled) navigation.navigate();
   }, [method, config.onramp?.enabled, navigation]);
   const home = () => {
+    onAction("navigation.back");
     navigation.navigate("home", page === "history" ? method : undefined);
   };
   const choose = (choice: FundingMethod) => {
@@ -129,6 +131,7 @@ export function WidgetDeposit({
         notifyHost(onSelectMethod, selected);
       },
       (issue) => {
+        onAction("wallet.connection.failed");
         reportError(issue);
       },
     );
@@ -242,6 +245,7 @@ export function WidgetDeposit({
         key={identity}
         onReturn={home}
         onError={() => {
+          onAction("widget.render.failed");
           reportError("The deposit screen could not be displayed.");
         }}
       >
