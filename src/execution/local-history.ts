@@ -1,10 +1,20 @@
 import type { Hex } from "../evm";
 import { chainNumber, type StepListener } from "./wallet";
+
+const localStatuses = [
+  "pending",
+  "confirmed",
+  "failed",
+  "cancelled",
+  "expired",
+  "refunded",
+  "abandoned",
+] as const;
 export interface LocalDeposit {
   id: string;
   kind: "direct" | "cash";
   chainId: string;
-  status: "pending" | "confirmed" | "failed";
+  status: (typeof localStatuses)[number];
   hash?: Hex;
   token?: string;
   tokenLogo?: string;
@@ -23,7 +33,7 @@ export function readLocalDeposits(account: string): LocalDeposit[] {
           typeof value.id === "string" &&
           typeof value.chainId === "string" &&
           ["direct", "cash"].includes(value.kind) &&
-          ["pending", "confirmed", "failed"].includes(value.status) &&
+          localStatuses.includes(value.status) &&
           Number.isFinite(value.timestamp),
       ),
     );

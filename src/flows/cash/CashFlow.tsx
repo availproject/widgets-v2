@@ -1,0 +1,259 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { keccak256, stringToHex } from "viem";
+import { widgetError } from "../../api/errors";
+import { type DirectOptions, directOperationId, isNativeToken } from "../../execution/direct";
+import { recordLocalDeposit } from "../../execution/local-history";
+import type { ExecutionStep } from "../../execution/wallet";
+import { Result } from "../../ui/Result";
+import type { DepositFlowProps } from "../types";
+import { createCashClient } from "./api";
+import { CashForm } from "./CashForm";
+import { type FundingPreview, paymentActions } from "./operations";
+import { PaymentStage } from "./PaymentStage";
+import { canDiscardPayment, closedPaymentStatus, paymentError, recoverPayment } from "./recover";
+import { type Payment, paymentStore } from "./storage";
+import { useSession } from "./useSession";
+
+export { preloadCashCatalog } from "./catalog";
+
+type Connected = DepositFlowProps & {
+  destination: NonNullable<DepositFlowProps["config"]["destination"]>;
+  scope: string;
+};
+function Checkout({
+  account,
+  provider,
+  cashInitial,
+  onAction,
+  onError,
+  onComplete,
+  onBack,
+  onClose,
+  destination,
+  config,
+  scope,
+}: Connected) {
+  const api = useMemo(
+    () => createCashClient(config.apiBaseUrl, config.onramp?.clientSource),
+    [config.apiBaseUrl, config.onramp?.clientSource],
+  );
+  const walletNativePayout =
+    !destination.call &&
+    destination.recipient.toLowerCase() === account.toLowerCase() &&
+    isNativeToken(destination.token);
+  const store = useMemo(() => paymentStore(scope, walletNativePayout), [scope, walletNativePayout]);
+  const [restored] = useState(() =>
+    recoverPayment(store.read, account, {
+      chainId: `EVM_${destination.chainId}`,
+      token: destination.token,
+    }),
+  );
+  const [payment, setPayment] = useState<Payment | undefined>(restored.payment);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<ExecutionStep>();
+  const [preview, setPreview] = useState<FundingPreview>();
+  const active = useRef<AbortController | null>(null);
+  const tracker = useSession(api, payment?.confirmed ? undefined : payment?.sessionId);
+  const destinationChain = cashInitial?.chain;
+  const { session } = tracker;
+  const failed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const status = closedPaymentStatus(session);
+    if (!session || !status || failed.current === session.sessionId) return;
+    failed.current = session.sessionId;
+    recordLocalDeposit(account, {
+      id: session.sessionId,
+      kind: "cash",
+      chainId: String(destination.chainId),
+      status,
+    });
+    onError?.(
+      `The payment provider reported ${status}. Check the payment reference before trying again.`,
+    );
+    onAction("onramp.failed");
+  }, [session, account, destination.chainId, onAction, onError]);
+  const direct = (amount: bigint): DirectOptions => ({
+    ...destination,
+    provider,
+    account,
+    amount,
+    mode: "reserve-gas",
+  });
+  useEffect(() => () => active.current?.abort(), []);
+  function persist(value: Payment) {
+    store.save(value);
+    setPayment(value);
+  }
+  async function perform(stage: "onramp" | "deposit", run: (signal: AbortSignal) => Promise<void>) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (navigator.locks) {
+        await navigator.locks.request(
+          `nexus-widget.cash.${scope}`,
+          { ifAvailable: true },
+          async (lock) => {
+            if (!lock)
+              throw new Error(
+                "This cash deposit is open in another tab. Finish the current step there.",
+              );
+            await run(controller.signal);
+          },
+        );
+      } else {
+        await run(controller.signal);
+      }
+    } catch (reason) {
+      if (!controller.signal.aborted) {
+        const message = paymentError(reason) ?? widgetError(reason);
+        setError(message);
+        onError?.(message);
+        onAction(stage === "onramp" ? "onramp.failed" : "deposit.failed");
+      }
+    } finally {
+      if (active.current === controller) active.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  const { openSession, start, deposit, discard } = paymentActions({
+    api,
+    store,
+    persist,
+    setPayment,
+    onComplete,
+    explorerUrl: destinationChain?.explorerUrl ?? destination.explorerUrl,
+    account,
+    destination,
+    session,
+    payment,
+    config,
+    onAction,
+    direct,
+    setStep,
+    preview,
+    setPreview,
+    perform,
+  });
+  const preparedSession = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      session?.state !== "SETTLED" ||
+      busy ||
+      !payment ||
+      payment.confirmed ||
+      payment.deposit ||
+      preparedSession.current === session.sessionId
+    )
+      return;
+    preparedSession.current = session.sessionId;
+    deposit(true);
+  }, [busy, deposit, payment, session]);
+  if (restored.error)
+    return (
+      <Result
+        status="failure"
+        title="Payment recovery unavailable"
+        message={restored.error}
+        onDone={onBack}
+      />
+    );
+  if (payment) {
+    return (
+      <PaymentStage
+        explorerUrl={destinationChain?.explorerUrl ?? destination.explorerUrl}
+        preview={preview}
+        nativeCurrency={destinationChain?.nativeCurrency}
+        landsAtWallet={
+          !destination.call && destination.recipient.toLowerCase() === account.toLowerCase()
+        }
+        depositRecipient={destination.recipient}
+        payment={payment}
+        session={session}
+        step={step}
+        error={error ?? tracker.error}
+        busy={busy}
+        depositHash={payment.confirmed}
+        onDiscard={discard}
+        onRecover={() =>
+          void perform("onramp", async (signal) => {
+            await openSession(payment, signal);
+          })
+        }
+        onRetry={() => {
+          onAction("retry");
+          setError(undefined);
+          tracker.retry();
+        }}
+        onDeposit={() => deposit()}
+        onDone={() => {
+          if (
+            payment.confirmed ||
+            (closedPaymentStatus(session) && canDiscardPayment(payment, session))
+          ) {
+            try {
+              const saved = store.read();
+              if (
+                saved?.key === payment.key &&
+                (saved.confirmed || canDiscardPayment(saved, session))
+              )
+                store.clear();
+            } catch {
+              // The next visit can still recover the checkout if the browser blocks cleanup.
+            }
+          }
+          onBack();
+        }}
+      />
+    );
+  }
+  return (
+    <CashForm
+      api={api}
+      initial={cashInitial}
+      account={account}
+      chain={destinationChain}
+      tokenConfig={config.destinationToken}
+      destination={destination}
+      onBack={onBack}
+      onClose={onClose}
+      busy={busy}
+      error={error}
+      onStart={start}
+    />
+  );
+}
+
+export default function CashFlow(props: DepositFlowProps) {
+  const dest = props.config.destination;
+  if (!dest || !props.config.onramp?.enabled)
+    return (
+      <Result
+        status="failure"
+        message="This app has not configured a cash deposit destination."
+        onDone={props.onBack}
+      />
+    );
+  // The documented builder receives an actual deposit amount only. Its fixed target and asset
+  // identify a cash checkout before the payment provider quotes or settles an amount.
+  const operation = props.config.destinationToken
+    ? [
+        "host-deposit",
+        props.account.toLowerCase(),
+        dest.chainId,
+        dest.token.toLowerCase(),
+        dest.recipient.toLowerCase(),
+      ].join("/")
+    : directOperationId({
+        ...dest,
+        account: props.account,
+        provider: props.provider,
+        amount: 1n,
+        mode: "reserve-gas",
+      });
+  const scope = keccak256(stringToHex([props.config.apiBaseUrl ?? "", operation].join("|")));
+  return <Checkout key={scope} {...props} destination={dest} scope={scope} />;
+}

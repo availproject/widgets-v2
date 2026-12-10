@@ -16,7 +16,7 @@ import type { WidgetAction } from "./diagnostics/actions";
 import { createWidgetLogger } from "./diagnostics/logger";
 import { createTransport } from "./diagnostics/transport";
 import { activityFlow } from "./flows/activity-entry";
-import { cashFlow } from "./flows/cash/entry";
+import { cashFlow, useCashWarmup } from "./flows/cash/entry";
 import {
   createDepositNavigation,
   type FundingMethod,
@@ -134,10 +134,16 @@ export function WidgetDeposit({
     );
   };
   const targetPage = fundingPage(page, Boolean(account && wallet.provider), config.onramp?.enabled);
+  const cash = useCashWarmup(
+    flowConfig,
+    api.client,
+    method === "cash" || Boolean(account && wallet.provider),
+  );
   // A cold flow can suspend on its module. Commit the next screen when it is ready;
   // return to the picker immediately if the wallet disconnects or cash becomes unavailable.
-  const deferredPage = useDeferredValue(targetPage);
-  const visiblePage = targetPage === "home" ? "home" : deferredPage;
+  const readyPage = targetPage === "cash" && cash.loading ? "home" : targetPage;
+  const deferredPage = useDeferredValue(readyPage);
+  const visiblePage = readyPage === "home" ? "home" : deferredPage;
   const walletFlow = config.route === "exactOut" ? exactOutFlow : exactInFlow;
   const Flow =
     visiblePage === "history" ? activityFlow : visiblePage === "cash" ? cashFlow : walletFlow;
@@ -200,7 +206,7 @@ export function WidgetDeposit({
     cashEnabled: config.onramp?.enabled,
     selectedMethod: method,
     onMethodChange: (selected: FundingMethod) => {
-      (selected === "cash" ? cashFlow : walletFlow)?.preload();
+      if (selected === "wallet") walletFlow?.preload();
       navigation.navigate("home", selected);
     },
     opening: opening || targetPage !== "home",
@@ -215,6 +221,7 @@ export function WidgetDeposit({
     api.client && account && wallet.provider
       ? {
           config: flowConfig,
+          cashInitial: cash.value,
           client: api.client,
           provider: wallet.provider,
           account,
