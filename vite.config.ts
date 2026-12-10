@@ -1,5 +1,10 @@
 import { defineConfig } from "vite";
 
+const depositStyles =
+  /[\\/](?:flows[\\/](?:exact-|cash[\\/]|review)|ui[\\/](?:result|progress|selector|deposit|history|balance-freshness|artwork))\S*\.css\?inline$/;
+const depositControls =
+  /[\\/](AssetSelector|ChainSelector|DepositAmountInput|SelectorSheet|local-history|receipt-url)\.[jt]sx?$/;
+
 export default defineConfig({
   base: "./",
   build: {
@@ -13,15 +18,9 @@ export default defineConfig({
           groups: [
             { name: "widget-runtime", tags: ["$initial"], minShareCount: 3 },
             {
-              // Share lazy deposit controls and history helpers across the funding flows.
-              name: "deposit-catalog",
-              test: /[\\/](AssetSelector|ChainSelector|DepositAmountInput|SelectorSheet|funding-metadata|local-history)/,
-              minShareCount: 2,
-            },
-            {
-              // Compress related screen styles together without loading other flow code.
-              name: "deposit-flow-styles",
-              test: /[\\/](?:flows[\\/](?:exact-|cash[\\/]|review)|ui[\\/](?:result|progress|selector|deposit))\S*\.css\?inline$/,
+              // The lazy deposit screens share these controls and styles.
+              name: "deposit-shared",
+              test: (id) => depositStyles.test(id) || depositControls.test(id),
             },
           ],
         },

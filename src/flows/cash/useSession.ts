@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { widgetError } from "../../api/errors";
 import { delay } from "../../execution/wallet";
 import type { CashClient, CashSession } from "./api";
+import { closedPaymentStatus } from "./recover";
 
 export function useSession(api: CashClient, sessionId?: string) {
   const [result, setResult] = useState<{ value: CashSession; generation: number }>();
@@ -18,7 +19,7 @@ export function useSession(api: CashClient, sessionId?: string) {
         if (status.sessionId !== sessionId)
           throw new Error("The provider returned a different payment session.");
         setResult({ value: status, generation });
-        if (["SETTLED", "FAILED", "CANCELLED", "REFUNDED"].includes(status.state)) return;
+        if (status.state === "SETTLED" || closedPaymentStatus(status)) return;
         await delay(3000, controller.signal);
       }
     };

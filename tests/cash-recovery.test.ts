@@ -3,7 +3,12 @@ import { ApiError } from "../src/api/errors";
 import { type CashAsset, type CashSession, createCashClient } from "../src/flows/cash/api";
 import { rawCashAmount, settledAmount } from "../src/flows/cash/model";
 import { paymentActions } from "../src/flows/cash/operations";
-import { definitiveCreationFailure } from "../src/flows/cash/recover";
+import {
+  canDiscardPayment,
+  closedPaymentStatus,
+  definitiveCreationFailure,
+} from "../src/flows/cash/recover";
+import type { Payment } from "../src/flows/cash/storage";
 
 const account = "0x1111111111111111111111111111111111111111";
 const asset: CashAsset = {
@@ -42,6 +47,78 @@ it("preserves ambiguous payments for idempotent recovery", () => {
   expect(
     definitiveCreationFailure(new ApiError(400, "ONRAMP_ROUTE_UNAVAILABLE", "unsupported")),
   ).toBe(true);
+});
+
+const savedCheckout: Payment = {
+  sessionId: "one",
+  key: "checkout-key",
+  asset,
+  body: {
+    countryCode: "IN",
+    sourceCurrencyCode: "INR",
+    sourceAmount: "3000",
+    paymentMethodType: "UPI",
+    walletAddress: account,
+    destination: { chainId: asset.chainId, token: asset.token },
+    provider: "provider",
+    returnUrl: "https://app.example/onramp/complete",
+  },
+};
+const awaitingCheckout: CashSession = { ...session, state: "AWAITING_USER", transaction: null };
+
+it("allows an unpaid checkout to reset without losing funded or mismatched records", () => {
+  expect(canDiscardPayment(savedCheckout, awaitingCheckout)).toBe(true);
+  expect(canDiscardPayment(savedCheckout, { ...awaitingCheckout, state: "CANCELLED" })).toBe(true);
+  expect(canDiscardPayment(savedCheckout, { ...awaitingCheckout, provider: "other" })).toBe(false);
+  expect(canDiscardPayment(savedCheckout)).toBe(false);
+  expect(canDiscardPayment(savedCheckout, session)).toBe(false);
+  expect(
+    canDiscardPayment(
+      { ...savedCheckout, fundingHash: "0x01" },
+      { ...awaitingCheckout, state: "CANCELLED" },
+    ),
+  ).toBe(false);
+  expect(
+    closedPaymentStatus({
+      ...awaitingCheckout,
+      state: "FAILED",
+      meldStatus: " authorization_expired ",
+    }),
+  ).toBe("expired");
+});
+
+it("rechecks the provider and preserves a checkout that started processing", async () => {
+  const api = createCashClient("https://example.invalid");
+  const clear = vi.fn();
+  const setPayment = vi.fn();
+  const status = vi
+    .spyOn(api, "status")
+    .mockResolvedValueOnce({ ...awaitingCheckout, state: "PROCESSING" })
+    .mockResolvedValueOnce(awaitingCheckout);
+  const actions = paymentActions({
+    account,
+    api,
+    destination: { chainId: 8453, token: account, recipient: account },
+    config: {},
+    payment: savedCheckout,
+    session: awaitingCheckout,
+    store: { read: () => savedCheckout, save: vi.fn(), clear },
+    persist: vi.fn(),
+    setPayment,
+    onAction: vi.fn(),
+    setStep: vi.fn(),
+    setPreview: vi.fn(),
+    direct: vi.fn(),
+    perform: (_stage, run) => run(new AbortController().signal),
+  });
+
+  await expect(actions.discard()).rejects.toThrow(/can no longer be reset/);
+  expect(clear).not.toHaveBeenCalled();
+  expect(setPayment).not.toHaveBeenCalled();
+  await actions.discard();
+  expect(status).toHaveBeenCalledTimes(2);
+  expect(clear).toHaveBeenCalledTimes(1);
+  expect(setPayment).toHaveBeenCalledWith(undefined);
 });
 
 it("reuses the identical checkout body and UUID when the initial response is lost", async () => {
