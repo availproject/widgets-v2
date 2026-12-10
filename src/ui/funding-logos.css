@@ -1,0 +1,50 @@
+.nx-funding-logos {
+  display: flex;
+  flex: 0 0 89px;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  overflow: clip;
+}
+
+.nx-funding-logos > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  outline: 1.5px solid var(--card);
+  background-color: light-dark(#f2f2f2, #30302f);
+  overflow: hidden;
+}
+.nx-funding-logos > span + span {
+  margin-left: -4px;
+}
+.nx-funding-logos img {
+  width: var(--logo-width, 32px);
+  max-width: none;
+  height: auto;
+  display: block;
+}
+.nx-funding-logos[data-method="wallet"] > :first-child {
+  --logo-width: 24.5px;
+}
+.nx-funding-logos[data-method="cash"] > :first-child {
+  --logo-width: 26px;
+}
+.nx-funding-logos[data-method="cash"] > :nth-child(2) {
+  --logo-width: 16px;
+}
+.nx-funding-logos[data-method="cash"] > :nth-child(2) img {
+  filter: var(--apple-filter, none);
+}
+.nx-funding-logos[data-method="cash"] > :last-child {
+  --logo-width: 19.5px;
+}
+.nx-funding-logos img[data-fallback] {
+  position: absolute;
+  top: 0;
+  width: 192px;
+  height: 32px;
+}

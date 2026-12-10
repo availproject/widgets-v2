@@ -1,15 +1,52 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { renderToString } from "react-dom/server";
-import { createElement } from "react";
-import { NexusWidget } from "@avail-project/widgets";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 
-const [{ files }] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" }));
-for (const path of ["dist/index.js", "dist/index.d.ts"]) {
-  assert(files.some(file => file.path === path), `Missing ${path}`);
+const manifest = JSON.parse(await readFile("package.json", "utf8"));
+const fixture = await mkdtemp(join(tmpdir(), "nexus-widgets-consumer-"));
+try {
+  const [tarball] = JSON.parse(
+    execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", fixture], {
+      encoding: "utf8",
+    }),
+  );
+  assert.equal(tarball.name, "@avail-project/widgets");
+  assert.ok(tarball.files.some((file) => file.path.endsWith(".d.ts")));
+  assert.ok(
+    tarball.files.some((file) => file.path === "dist/funding-brands.webp"),
+    "Missing packaged funding artwork fallback",
+  );
+  for (const file of tarball.files) {
+    assert.doesNotMatch(file.path, /^(?:src|demo|tests|scripts|\.github)\//);
+  }
+
+  const modules = join(fixture, "node_modules");
+  const installed = join(modules, manifest.name);
+  await mkdir(installed, { recursive: true });
+  execFileSync("tar", [
+    "-xzf",
+    join(fixture, tarball.filename),
+    "--strip-components=1",
+    "-C",
+    installed,
+  ]);
+  // Reuse just the dependency roots consumers receive, without a second network install.
+  const required = { ...manifest.dependencies, ...manifest.peerDependencies };
+  for (const name of Object.keys(required)) {
+    const entry = join(modules, name);
+    await mkdir(dirname(entry), { recursive: true });
+    await symlink(resolve("node_modules", name), entry, "dir");
+  }
+
+  const publicImport = `import { NexusWidget } from "@avail-project/widgets";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+renderToString(createElement(NexusWidget));`;
+  const consumer = join(fixture, "consumer.mjs");
+  await writeFile(consumer, publicImport);
+  execFileSync(process.execPath, [consumer], { stdio: "inherit" });
+} finally {
+  await rm(fixture, { recursive: true, force: true });
 }
-assert(!files.some(file => /^(src|demo|node_modules)\//.test(file.path)));
-assert.equal(typeof NexusWidget, "function");
-renderToString(createElement(NexusWidget));
-JSON.parse(readFileSync("package.json", "utf8"));
