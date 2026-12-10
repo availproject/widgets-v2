@@ -28,6 +28,7 @@ export function QuoteDetails({
 }) {
   const fees = quote?.fees;
   const fee = fees && Number(fees.depositUsd) + Number(fees.fulfillmentUsd);
+  const estimatedFee = feeLabel(fee);
   const shortfall =
     quote && fee !== undefined
       ? quote.input.reduce((sum, input) => sum + Number(input.amountUsd), 0) -
@@ -37,36 +38,44 @@ export function QuoteDetails({
   const impact = fees?.swapCostUsd === undefined ? shortfall : Number(fees.swapCostUsd);
   return (
     <div className="nx-spend-fees">
-      <div className="nx-fee-group">
-        Fees (Est){" "}
-        {pending ? <span className="nx-spend-shimmer" /> : <strong>{feeLabel(fee)}</strong>}
-        <DetailsTip label="Fee breakdown">
-          {item("Network fees", feeLabel(fees && Number(fees.depositUsd)))}
-          {item("Solver fees", feeLabel(fees && Number(fees.solverUsd)))}
-          {item("Protocol fees", feeLabel(fees && Number(fees.protocolUsd)))}
-        </DetailsTip>
-      </div>
-      <div className="nx-fee-group">
-        Max Slippage {direct ? <strong>–</strong> : <span className="nx-spend-auto">Auto</span>}
-        <DetailsTip label="Slippage details">
-          {direct ? (
-            <span>Direct deposits use the selected token on its own chain.</span>
-          ) : (
-            <>
-              {item(
-                "Min. received",
-                quote
-                  ? `${formatUnits(BigInt(quote.minAmountOut), token.decimals)} ${token.symbol}`
-                  : "–",
-              )}
-              {item(
-                "Price impact",
-                feeLabel(impact === undefined ? undefined : Math.max(0, impact)),
-              )}
-            </>
-          )}
-        </DetailsTip>
-      </div>
+      <DetailsTip
+        label={`Estimated fees, ${pending ? "loading" : estimatedFee}`}
+        showIcon
+        trigger={
+          <>
+            <span>Est. fees</span>
+            {pending ? <span className="nx-spend-shimmer" /> : <strong>{estimatedFee}</strong>}
+          </>
+        }
+      >
+        {item("Network fees", feeLabel(fees && Number(fees.depositUsd)))}
+        {item("Solver fees", feeLabel(fees && Number(fees.solverUsd)))}
+        {item("Protocol fees", feeLabel(fees && Number(fees.protocolUsd)))}
+      </DetailsTip>
+      <DetailsTip
+        label={direct ? "Max slippage details" : "Max slippage, Auto"}
+        showIcon
+        trigger={
+          <>
+            <span>Max slippage</span>
+            {direct ? <strong>–</strong> : <span className="nx-spend-auto">Auto</span>}
+          </>
+        }
+      >
+        {direct ? (
+          <span>Direct deposits use the selected token on its own chain.</span>
+        ) : (
+          <>
+            {item(
+              "Min. received",
+              quote
+                ? `${formatUnits(BigInt(quote.minAmountOut), token.decimals)} ${token.symbol}`
+                : "–",
+            )}
+            {item("Price impact", feeLabel(impact === undefined ? undefined : Math.max(0, impact)))}
+          </>
+        )}
+      </DetailsTip>
     </div>
   );
 }
