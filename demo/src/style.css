@@ -200,6 +200,37 @@ input[type="color"] {
     min-height: 370px;
   }
 }
+@media (max-width: 480px) {
+  .playground {
+    padding: 24px 12px;
+    gap: 24px;
+  }
+  .preview {
+    min-height: 0;
+    padding: 24px 6px;
+  }
+}
+@media (pointer: coarse) {
+  .connect,
+  .settings :is(select, input:not([type]), input[type="color"]),
+  .segment span {
+    min-height: 44px;
+  }
+  .settings :is(select, input:not([type])) {
+    font-size: 16px;
+  }
+  .settings .toggle,
+  .segment span {
+    display: flex;
+    align-items: center;
+  }
+  .settings .toggle {
+    min-height: 44px;
+  }
+  .segment span {
+    justify-content: center;
+  }
+}
 .connection-error {
   margin: 12px clamp(20px, 5vw, 80px);
   color: #8d2d26;
