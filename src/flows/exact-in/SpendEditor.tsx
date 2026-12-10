@@ -3,6 +3,7 @@ import { formatUnits } from "viem";
 import { widgetError } from "../../api/errors";
 import { AnimatedAmount } from "../../ui/AnimatedAmount";
 import amountCss from "../../ui/deposit-destination.css?inline";
+import editorStyles from "../../ui/deposit-editor.css?inline";
 import { QuoteClock } from "../../ui/QuoteClock";
 import { HistoryButton, Icon, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
@@ -148,7 +149,7 @@ export function SpendEditor({
         }}
       >
         <style>{amountCss}</style>
-        <style>{css}</style>
+        <style>{editorStyles + css}</style>
         <div className="nx-input-card nx-editor-card">
           <ScreenHeader
             title={`Deposit ${catalog.token.symbol}`}

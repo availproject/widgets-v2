@@ -99,7 +99,7 @@ export function SpendRow({
         </span>
         <span className="nx-copy">
           <strong>
-            {asset.symbol}{" "}
+            <span>{asset.symbol}</span>
             <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12">
               <path
                 d="m3 4.5 3 3 3-3"
@@ -133,22 +133,21 @@ export function SpendRow({
           />
         </div>
         {priced && (
-          <div className="nx-source-units">
+          <button
+            type="button"
+            className="nx-source-units"
+            aria-label={`Enter ${asset.symbol} in ${inDollars ? "tokens" : "US dollars"}`}
+            aria-pressed={inDollars}
+            onClick={() => {
+              setUsd(
+                inDollars ? undefined : fiat === undefined ? "" : String(Number(fiat.toFixed(2))),
+              );
+              onFocus();
+            }}
+          >
             <AnimatedAmount value={secondary} />
-            <button
-              type="button"
-              aria-label={`Enter ${asset.symbol} in ${inDollars ? "tokens" : "US dollars"}`}
-              aria-pressed={inDollars}
-              onClick={() => {
-                setUsd(
-                  inDollars ? undefined : fiat === undefined ? "" : String(Number(fiat.toFixed(2))),
-                );
-                onFocus();
-              }}
-            >
-              ↕
-            </button>
-          </div>
+            <span aria-hidden="true">↕</span>
+          </button>
         )}
       </div>
       <button

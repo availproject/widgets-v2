@@ -1,4 +1,3 @@
-@import "../../ui/deposit-editor.css";
 @import "../../ui/details-tip.css";
 
 .nx-panel.nx-input-screen {
@@ -305,15 +304,18 @@
   font-size: 14px;
   line-height: 18px;
   color: var(--muted);
-}
-.nx-source-units button {
-  padding: 0 2px;
+  max-width: 100%;
+  margin-inline-start: auto;
+  padding: 0;
   border: 0;
-  color: inherit;
   background: transparent;
+}
+.nx-source-units > :last-child {
+  flex: none;
+  padding-inline: 2px;
   transition: transform 250ms;
 }
-.nx-source-units button[aria-pressed="true"] {
+.nx-source-units[aria-pressed="true"] > :last-child {
   transform: rotate(180deg);
 }
 .nx-spend-remove {
@@ -379,19 +381,24 @@
   font: 500 12px / 16px var(--nx-body-font);
   padding: 5px 8px;
 }
-.nx-spend-fees,
-.nx-spend-fees > .nx-fee-group {
+.nx-spend-fees {
   display: flex;
   align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
-}
-.nx-spend-fees {
+  gap: 0 8px;
   min-height: 38px;
   justify-content: space-between;
   padding: 8px;
   font: 400 14px / 18px var(--nx-body-font);
   color: var(--subtle);
+}
+.nx-spend-fees .nx-spend-tip > button {
+  gap: 6px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.nx-spend-fees .nx-spend-tip > button > svg {
+  flex: none;
 }
 .nx-spend-fees strong,
 .nx-spend-tip b {
@@ -410,7 +417,10 @@
   justify-content: space-between;
   gap: 8px;
 }
-.nx-spend-fees > div:last-child .nx-spend-tip-content {
+.nx-spend-fees .nx-spend-tip-content {
+  inset-inline-start: 0;
+}
+.nx-spend-fees > :last-child .nx-spend-tip-content {
   inset-inline: auto 0;
 }
 .nx-spend-shimmer {
@@ -485,12 +495,59 @@
   .nx-spend-shortcuts {
     flex-wrap: wrap;
   }
-  .nx-spend-fees {
-    gap: 8px;
-  }
   .nx-input-card .nx-header {
     padding: 8px;
     gap: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .nx-input-balance-menu summary {
+    align-items: center;
+  }
+  .nx-spend-row {
+    grid-template-columns: minmax(108px, 1fr) minmax(0, 1.45fr) 44px;
+    padding-inline: 8px;
+    column-gap: 4px;
+  }
+  .nx-input-card .nx-header {
+    padding-inline: 0;
+    gap: 2px;
+  }
+  .nx-spend-asset {
+    gap: 6px;
+  }
+  .nx-spend-asset :where(strong > span, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nx-spend-icon > .nx-asset-logo {
+    width: 32px;
+    height: 32px;
+  }
+  .nx-spend-row[data-expanded="true"] .nx-source-amount {
+    font-size: 28px;
+    line-height: 36px;
+  }
+  .nx-source-amount input {
+    min-height: 44px;
+  }
+  .nx-spend-remove {
+    border: 10px solid transparent;
+    background-clip: padding-box;
+  }
+  .nx-spend-shortcuts {
+    gap: 6px;
+  }
+  .nx-spend-shortcuts > span {
+    min-width: min(100%, 94px);
+  }
+  .nx-spend-fees {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .nx-spend-auto {
+    padding-inline: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
