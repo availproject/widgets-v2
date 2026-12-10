@@ -1,0 +1,378 @@
+@import "../ui/details-tip.css";
+
+.nx-panel.nx-review-page,
+.nx-panel.nx-result-panel:has(.nx-review) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.nx-review-page {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.nx-panel.nx-review-card {
+  padding: 8px;
+  animation: none;
+}
+:where(.nx-review-page) .nx-review-row > span {
+  min-width: 0;
+}
+.nx-review-ends {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 16px 12px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.nx-review-ends b {
+  font: 500 24px / 30px var(--nx-body-font);
+  letter-spacing: -0.02em;
+}
+.nx-review-ends small {
+  color: var(--muted);
+  font: 400 14px / 18px var(--nx-body-font);
+  letter-spacing: normal;
+  display: block;
+}
+.nx-review-ends > :where(div) > small {
+  margin-block-start: 4px;
+}
+.nx-review-ends :where(b) small {
+  display: inline;
+  margin-inline-start: 4px;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.nx-review-ends i {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.nx-review-ends i span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.24;
+}
+.nx-review-ends i span:nth-child(3) {
+  opacity: 1;
+}
+.nx-review-ends > :last-child,
+.nx-review-row > span:nth-child(2),
+.nx-review dd {
+  text-align: end;
+}
+.nx-review-row,
+.nx-review-source,
+.nx-review dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nx-review-row {
+  padding: 14px 16px;
+  line-height: 18px;
+  border-block-start: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 500;
+}
+.nx-review-row small,
+.nx-review-source small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.nx-review-row small:not(:empty) {
+  margin-block-start: 4px;
+}
+.nx-review-page .nx-review-row {
+  padding: 12px;
+  font: 500 16px / 20px var(--nx-body-font);
+  align-items: baseline;
+}
+.nx-review-page .nx-review-row small {
+  font: 400 14px / 18px var(--nx-body-font);
+}
+.nx-review summary {
+  cursor: pointer;
+  list-style: none;
+}
+.nx-review summary:focus-visible {
+  outline-offset: -2px;
+}
+.nx-review summary::-webkit-details-marker {
+  display: none;
+}
+.nx-review summary > span:nth-child(2) {
+  margin-inline-start: auto;
+}
+.nx-review .nx-detail-label {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+  color: var(--accent);
+  line-height: 15px;
+}
+.nx-review-page .nx-review .nx-detail-label {
+  color: var(--accent-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.nx-review-page .nx-review, .nx-progress-spend) summary:hover {
+    background-color: var(--hover);
+  }
+}
+.nx-detail-label i,
+.nx-review-route summary::after {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg) translateY(-2px);
+}
+.nx-review-route summary::after {
+  content: "";
+}
+.nx-review details[open] > summary .nx-detail-label i,
+.nx-review-route[open] summary::after {
+  transform: rotate(225deg) translateY(-1px);
+}
+.nx-review-disclosure .nx-hide-detail,
+.nx-review-disclosure[open] > summary .nx-show-detail {
+  display: none;
+}
+.nx-review-disclosure[open] > summary .nx-hide-detail {
+  display: inline;
+}
+.nx-review-route {
+  border-top: 1px solid var(--line);
+}
+.nx-review-route > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  min-height: 44px;
+  font: 400 14px / 18px var(--nx-body-font);
+  color: var(--muted);
+}
+.nx-review-extra {
+  padding: 12px 14px;
+  border-block-start: 1px solid var(--line);
+  background: var(--band);
+  font-size: 12px;
+}
+.nx-review-page .nx-review-extra {
+  padding: 12px;
+  font: 400 14px / 18px var(--nx-body-font);
+}
+.nx-review-source {
+  padding-block: 5px;
+  justify-content: start;
+}
+.nx-review-source .nx-asset-logo {
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+}
+.nx-review-source b {
+  margin-inline-start: auto;
+  font-weight: 500;
+}
+.nx-review dl {
+  margin: 0;
+}
+.nx-review dl > div + div {
+  margin-block-start: 8px;
+}
+.nx-review dt {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.nx-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.nx-review-page .nx-review dl > div {
+  align-items: baseline;
+}
+.nx-review-page .nx-review dd {
+  min-width: 0;
+}
+.nx-review-address .nx-spend-tip > button {
+  min-height: 32px;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+.nx-review-address .nx-spend-tip-content {
+  inset-inline: auto 0;
+  max-width: min(300px, 78cqi);
+  color: var(--ink);
+  user-select: text;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nx-review-page .nx-detail-label i,
+  .nx-review-page .nx-review-route > summary::after {
+    transition: transform 180ms ease-out;
+  }
+}
+.nx-review-page > p {
+  padding-inline: 12px;
+  font: 400 14px / 18px var(--nx-body-font);
+}
+.nx-review-page > [role="alert"] {
+  color: var(--bad);
+}
+.nx-review-page > [role="status"] {
+  color: var(--warn);
+}
+@container (max-width: 420px) {
+  .nx-review-ends b {
+    display: block;
+  }
+  .nx-review-ends :where(b) small {
+    display: block;
+    margin-inline-start: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@container (max-width: 340px) {
+  .nx-review-card .nx-header {
+    padding: 8px;
+    gap: 4px;
+  }
+  .nx-review-ends b {
+    font-size: 20px;
+    line-height: 26px;
+  }
+}
+.nx-review[data-receipt] {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  padding: 4px 20px;
+}
+.nx-review[data-receipt] .nx-review-row {
+  padding: 14px 0;
+}
+.nx-review[data-receipt] > style + details .nx-review-row {
+  border: 0;
+}
+.nx-review[data-receipt] .nx-review-row > span:first-child {
+  color: var(--muted);
+  font-weight: 400;
+}
+.nx-result-panel:has(.nx-review) .nx-outcome {
+  background: var(--card);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+}
+.nx-outcome:has(.nx-journey-action) {
+  position: relative;
+}
+.nx-journey-action {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  z-index: 1;
+}
+.nx-result-panel .nx-outcome:has(.nx-journey-action) > h2 {
+  padding-inline: 46px;
+}
+.nx-outcome .nx-destination {
+  width: 100%;
+  border: 0;
+}
+.nx-progress-spend {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+.nx-progress-spend > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.nx-progress-spend > strong {
+  font: 500 32px / 1.1 var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
+}
+.nx-progress-spend summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--band);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.nx-progress-spend summary::-webkit-details-marker {
+  display: none;
+}
+.nx-progress-spend-tokens {
+  display: flex;
+  align-items: center;
+}
+.nx-progress-spend summary .nx-asset-logo {
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  flex: 0 0 24px;
+  inline-size: 24px;
+  block-size: 24px;
+}
+.nx-progress-spend-tokens .nx-asset-logo + .nx-asset-logo {
+  margin-inline-start: -6px;
+}
+.nx-progress-spend summary > svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 220ms ease;
+}
+.nx-progress-spend details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.nx-progress-spend .nx-review-extra {
+  text-align: start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  background: transparent;
+}
+.nx-result-panel:has(.nx-review) .nx-outcome {
+  padding: 0 8px 12px;
+  gap: 0;
+}
+.nx-result-panel:has(.nx-review) .nx-outcome h2 {
+  padding: 14px 12px 12px;
+}
+.nx-result-panel:has(.nx-review) .nx-actions {
+  margin: 8px 0 0;
+}
+.nx-result-panel .nx-review {
+  margin-top: 8px;
+}
+.nx-result-panel .nx-details dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.nx-result-panel .nx-outcome .nx-destination p {
+  font-size: 16px;
+  color: var(--ink);
+}

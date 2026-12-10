@@ -1,0 +1,54 @@
+.nx-balance-freshness {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  margin-block: 12px;
+}
+.nx-balance-summary {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.nx-balance-summary strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+}
+.nx-refresh-balances {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+  min-height: 36px;
+  color: var(--accent-text);
+  background: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nx-refresh-balances:hover {
+    background: var(--fill);
+  }
+}
+
+.nx-balance-freshness[data-fresh="true"] {
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0 8px 6px;
+}
+.nx-balance-freshness[data-fresh="true"] strong {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.nx-balance-freshness[data-fresh="true"] .nx-refresh-balances {
+  min-height: 26px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+@media (pointer: coarse) {
+  .nx-balance-freshness[data-fresh="true"] .nx-refresh-balances {
+    min-height: 44px;
+  }
+}

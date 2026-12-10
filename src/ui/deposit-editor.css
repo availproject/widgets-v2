@@ -1,0 +1,58 @@
+.nx-editor-card .nx-header {
+  margin: 0;
+  padding: 12px;
+  gap: 8px;
+}
+.nx-editor-card .nx-heading h2 {
+  font-size: 18px;
+  line-height: 22px;
+}
+.nx-editor-card .nx-header .nx-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  position: relative;
+}
+.nx-editor-card .nx-header .nx-icon::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.nx-editor-card .nx-spend-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nx-editor-card .nx-spend-clock[data-active="false"] {
+  opacity: 0.45;
+}
+.nx-editor-card .nx-spend-clock svg {
+  transform: rotate(-90deg);
+}
+.nx-editor-card .nx-spend-clock circle {
+  transition: stroke-dashoffset 250ms linear;
+}
+@media (pointer: coarse) {
+  .nx-editor-card .nx-header {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .nx-editor-card .nx-header .nx-icon {
+    padding: 6px;
+  }
+  .nx-editor-card .nx-header .nx-icon::before {
+    content: none;
+  }
+  .nx-editor-card .nx-spend-clock {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
