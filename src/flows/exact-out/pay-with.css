@@ -146,6 +146,15 @@
 .nx-output-scroll svg {
   transform: rotate(90deg);
 }
+@media (pointer: coarse) {
+  .nx-output-list[data-scrollable="true"] {
+    padding-block-end: 46px;
+  }
+  .nx-output-scroll {
+    width: 44px;
+    height: 44px;
+  }
+}
 .nx-output-notice,
 .nx-output-issue {
   display: flex;

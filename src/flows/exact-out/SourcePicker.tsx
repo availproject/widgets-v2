@@ -130,7 +130,7 @@ export function SourcePicker({
             <Icon name="search" size={16} />
             <input
               aria-label="Search token or chain"
-              placeholder="Search token or chain"
+              placeholder="Token or chain"
               type="search"
               autoComplete="off"
               value={query}
