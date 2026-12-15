@@ -109,38 +109,30 @@
 .nx-input-error {
   color: var(--bad);
 }
-.nx-exact-in-spend {
+.nx-spend-list {
   min-inline-size: 0;
   border: 0;
   padding: 0;
   margin: 0;
-}
-.nx-exact-in-spend legend {
-  width: 100%;
-  margin: 0;
-  padding: 12px;
-  font-size: 16px;
-  line-height: 20px;
-  font-weight: 400;
-  background:
-    linear-gradient(var(--line), var(--line)) no-repeat top center / calc(100% - 28px) 1px;
-}
-.nx-spend-total {
-  float: right;
-  font-weight: 500;
-}
-.nx-spend-total small {
-  margin-left: 3px;
-  color: var(--muted);
-  font: 400 14px / 18px var(--nx-body-font);
-}
-.nx-spend-list {
   overflow: hidden;
   background: var(--card);
   border-radius: 18px;
   box-shadow:
     0 0 2px 1px color-mix(in srgb, var(--ink) 5%, transparent),
     0 0 10px color-mix(in srgb, var(--ink) 9%, transparent);
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.nx-spend-list:has(.nx-spend-row[data-expanded="true"]) {
+  background: var(--fill);
+}
+.nx-spend-list:has(.nx-spend-row[data-invalid="true"]) {
+  background: color-mix(in srgb, var(--bad) 7%, var(--card));
+}
+.nx-spend-label {
+  margin: 0;
+  padding: 12px 12px 0;
+  color: var(--muted);
+  font: 400 14px / 18px var(--nx-body-font);
 }
 .nx-spend-presence {
   display: grid;
@@ -172,15 +164,7 @@
   gap: 0 10px;
   align-items: center;
   padding: 12px;
-  transition:
-    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
-    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.nx-spend-row[data-expanded="true"] {
-  background: var(--fill);
-}
-.nx-spend-row[data-invalid="true"] {
-  background: color-mix(in srgb, var(--bad) 7%, var(--card));
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .nx-spend-asset {
   display: flex;
@@ -465,16 +449,10 @@
   }
 }
 .nx-input-screen[data-empty-focus="true"]
-  :is(
-    .nx-input-receive,
-    legend,
-    .nx-spend-row[data-expanded="false"],
-    .nx-spend-fees,
-    .nx-primary
-  ) {
+  :is(.nx-input-receive, .nx-spend-row[data-expanded="false"], .nx-spend-fees, .nx-primary) {
   opacity: 0.15;
 }
-.nx-input-screen :is(.nx-input-receive, legend, .nx-spend-fees, .nx-primary) {
+.nx-input-screen :is(.nx-input-receive, .nx-spend-fees, .nx-primary) {
   transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .nx-input-screen .nx-balance-freshness {
@@ -501,6 +479,9 @@
   }
 }
 @media (pointer: coarse) {
+  .nx-spend-label {
+    padding-inline: 8px;
+  }
   .nx-input-balance-menu summary {
     align-items: center;
   }

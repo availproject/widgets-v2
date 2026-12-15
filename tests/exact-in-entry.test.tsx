@@ -74,7 +74,7 @@ describe("exact-input wallet entry", () => {
     expect(html).toContain(">Optimism<");
     expect(html.indexOf("36.9 USDC")).toBeGreaterThan(0);
     expect(html.indexOf("6.32 USDC")).toBeGreaterThan(html.indexOf("36.9 USDC"));
-    expect(html).not.toContain(">Your Spend<");
+    expect(html).not.toContain(">You pay<");
   });
 
   it("keeps a wallet-verified source selectable and offers a catalog retry during an outage", () => {
