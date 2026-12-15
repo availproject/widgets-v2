@@ -228,7 +228,9 @@ export function directOperationId(options: DirectOptions) {
     ),
   );
 }
-export function executeDirect(options: DirectOptions & RecoveryOptions) {
+export function executeDirect(
+  options: DirectOptions & RecoveryOptions & { reviewedAmount?: bigint },
+) {
   return withWalletLock(options, async () => {
     const ledger = journal(directOperationId(options), options);
     const step = { kind: "deposit", label: "Confirm your deposit" } as const;
@@ -279,6 +281,11 @@ export function executeDirect(options: DirectOptions & RecoveryOptions) {
           "The confirmed approval is insufficient. Check the token allowance in your wallet.",
         );
     }
+    if (options.reviewedAmount !== undefined && plan.amount !== options.reviewedAmount)
+      throw new DirectError(
+        "estimate",
+        "The network fee changed the deposit amount. Review the updated amount before confirming.",
+      );
     return sendConfirmed(
       options,
       options.chainId,

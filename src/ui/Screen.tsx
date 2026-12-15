@@ -75,7 +75,13 @@ export interface ExplorerLink {
   href: string;
 }
 
-export function ExternalLink({ link }: { link: ExplorerLink }) {
+export function ExternalLink({
+  link,
+  className = "nx-link",
+}: {
+  link: ExplorerLink;
+  className?: string;
+}) {
   let url: URL;
   try {
     url = new URL(link.href);
@@ -84,7 +90,7 @@ export function ExternalLink({ link }: { link: ExplorerLink }) {
   }
   if (url.protocol !== "https:" || url.username || url.password) return null;
   return (
-    <a href={url.href} className="nx-link" target="_blank" rel="noopener noreferrer">
+    <a href={url.href} className={className} target="_blank" rel="noopener noreferrer">
       {link.label}
       <Icon name="external" size={14} />
     </a>

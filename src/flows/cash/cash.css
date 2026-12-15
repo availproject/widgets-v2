@@ -1,0 +1,297 @@
+.nx-cash-panel {
+  position: relative;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.nx-cash-editor .nx-header {
+  min-height: 56px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.nx-cash-editor .nx-heading h2 {
+  font-size: 18px;
+}
+.nx-cash-editor .nx-header .nx-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.nx-cash-editor form,
+.nx-cash-amounts,
+.nx-cash-amount-copy,
+.nx-cash-payment-detail,
+.nx-cash-stages,
+.nx-cash-feedback,
+.nx-cash-summary {
+  display: grid;
+  gap: 8px;
+}
+.nx-cash-editor form,
+.nx-cash-amounts {
+  gap: 12px;
+}
+.nx-cash-card {
+  background: var(--card);
+  border-radius: max(0px, calc(var(--nx-radius, 30px) - 6px));
+  box-shadow: var(--card-shadow);
+}
+.nx-cash-amounts {
+  padding: 14px;
+}
+.nx-cash-header-actions,
+.nx-cash-money,
+.nx-cash-pair,
+.nx-cash-summary > div,
+.nx-cash-detail-body,
+.nx-cash-limits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nx-cash-money,
+.nx-cash-pair,
+.nx-cash-summary > div {
+  justify-content: space-between;
+}
+.nx-cash-amount-copy {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.nx-cash-label {
+  color: var(--muted);
+  font: 600 12px / 16px var(--nx-body-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.nx-cash-money input,
+.nx-cash-value {
+  font: 500 31px / 36px var(--nx-title-font);
+  font-variant-numeric: tabular-nums;
+}
+.nx-cash-money input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.nx-cash-money input:focus-visible {
+  outline: 0;
+  box-shadow: 0 2px 0 var(--accent);
+}
+.nx-cash-value[data-empty="true"] {
+  color: var(--muted);
+}
+.nx-cash-select,
+.nx-cash-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: var(--card-shadow);
+  padding: 4px 8px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.nx-cash-select[data-variant="edit"] {
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  box-shadow: none;
+}
+.nx-cash-select[data-variant="edit"]:disabled {
+  color: var(--muted);
+  background: var(--fill);
+}
+.nx-cash-select[data-variant="currency"],
+.nx-cash-token {
+  min-height: 42px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.nx-cash-token {
+  max-width: 50%;
+  overflow: hidden;
+}
+.nx-cash-select .nx-figure,
+.nx-cash-token .nx-figure {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex: none;
+}
+.nx-cash-select:where([data-variant="flag"]) .nx-figure {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+.nx-cash-select .nx-figure img {
+  object-fit: cover;
+}
+.nx-cash-token-logos,
+.nx-cash-artwork {
+  display: inline-flex;
+  position: relative;
+}
+.nx-cash-chain {
+  position: absolute;
+  inset: auto -2px -2px auto;
+}
+.nx-cash-chain .nx-figure {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--card);
+}
+.nx-cash-limits {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 12px;
+}
+.nx-cash-limits svg {
+  flex: none;
+}
+.nx-cash-receive {
+  padding-top: 12px;
+}
+.nx-cash-payment-detail,
+.nx-cash-progress-summary {
+  padding: 12px;
+}
+.nx-cash-receive,
+.nx-cash-payment-detail + .nx-cash-payment-detail {
+  border-top: 1px solid var(--line);
+}
+.nx-cash-payment-detail summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+}
+.nx-cash-payment-detail summary::-webkit-details-marker {
+  display: none;
+}
+.nx-cash-reset {
+  margin-block-start: 8px;
+}
+.nx-cash-reset summary::-webkit-details-marker {
+  display: none;
+}
+.nx-cash-payment-detail summary span {
+  color: var(--accent-text);
+}
+.nx-cash-payment-detail dt {
+  text-transform: capitalize;
+}
+.nx-cash-artwork .nx-figure {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+}
+.nx-cash-artwork-dark {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+.nx-frame[data-theme="dark"] .nx-cash-artwork-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  .nx-frame[data-theme="system"] .nx-cash-artwork-dark {
+    display: block;
+  }
+}
+.nx-cash-feedback[role="alert"] > p {
+  color: var(--bad);
+}
+.nx-cash-feedback button {
+  justify-self: start;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.nx-cash-summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+.nx-cash-summary dd {
+  margin: 0;
+  color: var(--ink);
+  text-align: end;
+}
+.nx-cash-panel:has(.nx-selector-sheet) {
+  min-height: min(500px, 80dvh);
+  overflow: clip;
+}
+.nx-cash-sheet-title {
+  padding: 2px 16px 10px;
+  text-align: center;
+}
+.nx-cash-search,
+.nx-cash-choices button {
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+}
+.nx-cash-search {
+  margin: 0 12px 8px;
+  background: var(--fill);
+}
+.nx-cash-choices {
+  overflow: auto;
+  padding: 0 12px 14px;
+}
+.nx-cash-choices button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  background: transparent;
+  text-align: start;
+}
+.nx-cash-choice-text {
+  flex: 1;
+  display: grid;
+}
+.nx-cash-choice-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nx-cash-select:enabled:hover,
+  .nx-cash-choices button:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .nx-cash-editor .nx-header,
+  .nx-cash-header-actions {
+    gap: 4px;
+  }
+  .nx-cash-editor .nx-header .nx-icon {
+    padding: 6px;
+  }
+  .nx-cash-editor .nx-heading h2 {
+    line-height: 1.2;
+  }
+  .nx-cash-money input,
+  .nx-cash-search {
+    min-height: 44px;
+  }
+  .nx-cash-search {
+    font-size: 16px;
+  }
+}
+.nx-cash-choices button[aria-pressed="true"] svg {
+  color: var(--accent-text);
+}

@@ -4,11 +4,13 @@ import type { ResolvedWidgetConfig } from "../config";
 import type { WidgetAction } from "../diagnostics/actions";
 import type { Address } from "../evm";
 import type { WalletProvider } from "../execution/wallet";
+import type { CashInitial } from "./cash/catalog";
 
 export interface DepositFlowProps {
   onClose?: () => void;
   onChangeDestination?: () => void;
   config: ResolvedWidgetConfig;
+  cashInitial?: CashInitial;
   client: IntentClient;
   account: Address;
   provider: WalletProvider;
