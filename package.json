@@ -11,13 +11,15 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build && tsc -p tsconfig.build.json",
     "test:package": "pnpm check:quality && node scripts/test-package.mjs",
-    "verify:release": "pnpm check:starter-ui && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:package",
+    "verify:release": "pnpm check:starter-ui && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:package && pnpm --filter @avail-project/widgets-demo build",
     "lint": "biome check .",
     "format": "biome format --write .",
     "prepare": "husky",
     "test": "vitest run",
     "generate:api": "node scripts/generate-api.mjs",
-    "check:starter-ui": "node scripts/check-starter-ui.mjs"
+    "check:starter-ui": "node scripts/check-starter-ui.mjs",
+    "dev": "pnpm build && pnpm --filter @avail-project/widgets-demo dev",
+    "build:demo": "pnpm build && pnpm --filter @avail-project/widgets-demo build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
