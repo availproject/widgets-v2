@@ -1,0 +1,80 @@
+.nx-output-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  margin-inline: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.nx-output-tabs button {
+  flex: 1;
+  padding: 6px 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--muted);
+  font: 500 13px / 18px var(--nx-body-font);
+}
+.nx-output-tabs button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+.nx-output-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 2px 20px;
+  color: var(--muted);
+}
+.nx-output-selection small,
+.nx-output-selection .nx-link {
+  font-size: 13px;
+}
+.nx-output-selection button {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+}
+.nx-output-group button {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: inherit;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.nx-output-group button > svg {
+  color: var(--muted);
+}
+.nx-output-group button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.nx-output-children {
+  padding-inline-start: 16px;
+  list-style: none;
+}
+.nx-output-deficit {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.nx-output-deficit span {
+  display: flex;
+  justify-content: space-between;
+}
+.nx-output-deficit progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
