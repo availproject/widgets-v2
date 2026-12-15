@@ -1,14 +1,12 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { formatUnits } from "viem";
 import { widgetError } from "../../api/errors";
-import { AnimatedAmount } from "../../ui/AnimatedAmount";
 import amountCss from "../../ui/deposit-destination.css?inline";
 import editorStyles from "../../ui/deposit-editor.css?inline";
 import { QuoteClock } from "../../ui/QuoteClock";
 import { HistoryButton, Icon, ScreenHeader } from "../../ui/Screen";
 import { DepositReview } from "../DepositReview";
 import { assetId } from "../funding";
-import { formatUsd } from "../portfolio-usd";
 import { depositAmount } from "../quote";
 import { hasHighPriceImpact, quotedDepositUsd } from "../quoted-deposit";
 import { dollarEstimate } from "../spend-value";
@@ -38,6 +36,7 @@ export function SpendEditor({
   firstSource: string;
   onChooseFirst(): void;
 }) {
+  const spendLabel = useId();
   const [amounts, setAmounts] = useState<Amounts>(() => ({ [firstSource]: "" }));
   const [drafts, setDrafts] = useState<Record<string, DollarDraft | null | undefined>>({});
   const [pick, setPick] = useState<string>();
@@ -118,15 +117,12 @@ export function SpendEditor({
     : ready && isDirect
       ? amounts[target]
       : undefined;
-  const spend = rows.reduce(
-    (sum, row) =>
-      sum + (!row.value ? 0 : !row.asset ? NaN : (dollarEstimate(row.value, row.asset) ?? NaN)),
-    0,
-  );
-  const total = preview
-    ? preview.input.reduce((sum, source) => sum + Number(source.totalRequiredUsd), 0)
-    : spend;
-  const fiat = preview ? quotedDepositUsd(preview) : ready && isDirect ? spend : undefined;
+  const directAsset = rows[0]?.asset;
+  const fiat = preview
+    ? quotedDepositUsd(preview)
+    : ready && isDirect && directAsset
+      ? dollarEstimate(amounts[target], directAsset)
+      : undefined;
   const openPicker = (id: string) => {
     edit();
     setPick(id);
@@ -189,48 +185,42 @@ export function SpendEditor({
             token={catalog.token}
             chain={chain}
           />
-          <fieldset className="nx-exact-in-spend">
-            <legend>
-              Your Spend{" "}
-              <span className="nx-spend-total">
-                <AnimatedAmount value={Number.isFinite(total) ? formatUsd(total) : "–"} />{" "}
-                <small>Total</small>
-              </span>
-            </legend>
-            <div className="nx-spend-list">
-              {rows.map(({ id, asset, value, issue }) =>
-                asset ? (
-                  <div className="nx-spend-presence" key={id}>
-                    <div>
-                      <SpendRow
-                        expanded={activeRow === id}
-                        onFocus={() => setActiveRow(id)}
-                        asset={asset}
-                        chain={catalog.chains.find((c) => c.chainId === asset.chainId)}
-                        value={value}
-                        draft={drafts[id]}
-                        onDraft={(draft) => setDrafts((previous) => ({ ...previous, [id]: draft }))}
-                        direct={isDirect}
-                        error={issue}
-                        onPick={() => openPicker(id)}
-                        onRemove={removeSource}
-                        onChange={(text) => {
-                          setAmounts((previous) => ({ ...previous, [id]: text }));
-                          edit();
-                        }}
-                      />
-                    </div>
+          <fieldset className="nx-spend-list" aria-labelledby={spendLabel}>
+            <p className="nx-spend-label" id={spendLabel}>
+              You pay
+            </p>
+            {rows.map(({ id, asset, value, issue }) =>
+              asset ? (
+                <div className="nx-spend-presence" key={id}>
+                  <div>
+                    <SpendRow
+                      expanded={activeRow === id}
+                      onFocus={() => setActiveRow(id)}
+                      asset={asset}
+                      chain={catalog.chains.find((c) => c.chainId === asset.chainId)}
+                      value={value}
+                      draft={drafts[id]}
+                      onDraft={(draft) => setDrafts((previous) => ({ ...previous, [id]: draft }))}
+                      direct={isDirect}
+                      error={issue}
+                      onPick={() => openPicker(id)}
+                      onRemove={removeSource}
+                      onChange={(text) => {
+                        setAmounts((previous) => ({ ...previous, [id]: text }));
+                        edit();
+                      }}
+                    />
                   </div>
-                ) : (
-                  <div className="nx-spend-unavailable" key={id}>
-                    <span>This funding asset is unavailable.</span>
-                    <button type="button" className="nx-secondary" onClick={removeSource}>
-                      Remove source
-                    </button>
-                  </div>
-                ),
-              )}
-            </div>
+                </div>
+              ) : (
+                <div className="nx-spend-unavailable" key={id}>
+                  <span>This funding asset is unavailable.</span>
+                  <button type="button" className="nx-secondary" onClick={removeSource}>
+                    Remove source
+                  </button>
+                </div>
+              ),
+            )}
           </fieldset>
         </div>
         <QuoteDetails
