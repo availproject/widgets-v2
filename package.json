@@ -11,16 +11,28 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build && tsc -p tsconfig.build.json",
     "test:package": "pnpm check:quality && node scripts/test-package.mjs",
-    "verify:release": "pnpm check:starter-ui && pnpm typecheck && pnpm build && pnpm test:package",
-    "check:starter-ui": "node scripts/check-starter-ui.mjs"
+    "verify:release": "pnpm check:starter-ui && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:package && pnpm --filter @avail-project/widgets-demo build",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "prepare": "husky",
+    "test": "vitest run",
+    "generate:api": "node scripts/generate-api.mjs",
+    "check:starter-ui": "node scripts/check-starter-ui.mjs",
+    "dev": "pnpm build && pnpm --filter @avail-project/widgets-demo dev",
+    "build:demo": "pnpm build && pnpm --filter @avail-project/widgets-demo build"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.5.15",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "husky": "9.1.7",
+    "openapi-typescript": "7.10.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "typescript": "5.9.3",
-    "vite": "8.3.4"
+    "viem": "2.55.11",
+    "vite": "8.3.4",
+    "vitest": "4.1.12"
   },
   "description": "React deposit widgets for the Avail Nexus Intent API.",
   "repository": {
@@ -46,5 +58,9 @@
   "publishConfig": {
     "access": "public"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "dependencies": {
+    "decimal.js": "10.6.0",
+    "loglevel": "1.9.2"
+  }
 }

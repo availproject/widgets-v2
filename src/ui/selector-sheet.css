@@ -1,0 +1,69 @@
+.nx-funding-sheet-host {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: max(0px, calc(var(--nx-radius, 30px) - 6px));
+}
+.nx-selector-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: rgb(0 0 0 / 32%);
+  animation: nx-selector-scrim-in 400ms ease-out;
+}
+.nx-selector-sheet {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 78%;
+  max-height: 78%;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  outline: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 -4px 24px rgb(22 22 21 / 10%);
+  transition: transform 250ms cubic-bezier(0.32, 0.72, 0, 1);
+  animation: nx-selector-sheet-in 400ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes nx-selector-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nx-selector-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.nx-selector-grip {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+.nx-selector-grip > span {
+  height: 4px;
+  width: 36px;
+  border-radius: 99px;
+  background: var(--line);
+}
+.nx-selector-sheet .nx-selector-grip:focus-visible {
+  outline-offset: -3px;
+}

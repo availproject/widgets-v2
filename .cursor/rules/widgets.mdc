@@ -1,0 +1,5 @@
+---
+description: Project-wide rules for Nexus Widgets
+alwaysApply: true
+---
+Read and follow the repository's [AGENTS.md](../../AGENTS.md) for every change.
