@@ -1,0 +1,93 @@
+.nx-progress > li {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.nx-progress > li[data-folded] {
+  grid-template-rows: 0fr;
+}
+.nx-step-fold {
+  min-block-size: 0;
+  overflow: clip;
+}
+.nx-step-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+.nx-list.nx-progress > li + li {
+  border: 0;
+}
+.nx-step-mark {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+[data-status="pending"] .nx-step-mark {
+  border: 1px solid var(--muted);
+}
+[data-status="active"] .nx-step-mark {
+  border: 2px solid var(--accent-tint);
+  border-block-start-color: var(--accent-text);
+  animation: nx-spin 800ms linear infinite;
+}
+[data-status="active"] .nx-copy small {
+  color: var(--accent-text);
+}
+[data-status="complete"] .nx-step-mark {
+  color: var(--nx-on-brand, light-dark(#fff, #121210));
+  background: var(--accent);
+}
+.nx-progress .nx-copy strong {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.nx-progress .nx-copy {
+  overflow-wrap: anywhere;
+}
+.nx-progress .nx-copy small {
+  font-size: 13px;
+  line-height: 18px;
+}
+[data-status="error"] .nx-step-mark {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, var(--card));
+}
+.nx-progress [data-status="pending"] {
+  color: var(--muted);
+}
+@keyframes nx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nx-progress-summary {
+  display: grid;
+  gap: 12px;
+}
+.nx-progress-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line);
+}
+.nx-step-toggle {
+  margin-block-start: 4px;
+  padding: 4px;
+  background-clip: content-box;
+}
+.nx-step-toggle svg {
+  transition: transform 220ms ease;
+}
+.nx-step-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}

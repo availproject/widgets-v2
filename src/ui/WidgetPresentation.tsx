@@ -18,7 +18,7 @@ interface PresentationProps {
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
   launcherLabel?: string;
-  children: ReactNode;
+  children: (close?: () => void) => ReactNode;
 }
 
 function focusedElement(doc: Document) {
@@ -116,7 +116,12 @@ export function WidgetPresentation({
 }: PresentationProps) {
   const [localOpen, setLocalOpen] = useState(defaultOpen);
   const launcher = useRef<HTMLButtonElement>(null);
-  if (embed) return <WidgetFrame appearance={appearance}>{children}</WidgetFrame>;
+  if (embed)
+    return (
+      <WidgetFrame appearance={appearance}>
+        {children(onClose && (() => notifyHost(onClose)))}
+      </WidgetFrame>
+    );
 
   const controlled = open !== undefined;
   const visible = open ?? localOpen;
@@ -148,7 +153,7 @@ export function WidgetPresentation({
         createPortal(
           <WidgetFrame appearance={appearance} surface="overlay">
             <DepositDialog label={label} opener={launcher} onClose={() => change(false)}>
-              {children}
+              {children(() => change(false))}
             </DepositDialog>
           </WidgetFrame>,
           document.body,

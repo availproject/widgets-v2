@@ -1,0 +1,173 @@
+@import "./pay-with.css";
+
+.nx-output-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.nx-panel.nx-output-card {
+  padding: 8px;
+}
+.nx-output-amount .nx-destination {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.nx-output-amount .nx-receive-line {
+  max-width: 100%;
+}
+.nx-receive-value.nx-output-entry {
+  font-size: clamp(14px, calc((100cqi - 4px) / (var(--nx-output-columns) * 0.64)), 48px);
+  align-items: baseline;
+  display: inline-flex;
+  min-width: 0;
+}
+.nx-output-entry input {
+  field-sizing: content;
+  min-width: 1ch;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.nx-output-mode,
+.nx-output-token,
+.nx-output-refresh {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.nx-output-mode {
+  font: 400 18px / 22px var(--nx-body-font);
+  border-radius: 6px;
+}
+.nx-output-token {
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+.nx-output-token svg {
+  flex: none;
+  transform: rotate(90deg);
+}
+.nx-output-balance,
+.nx-output-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px;
+}
+.nx-output-balance {
+  padding-bottom: 4px;
+  font: 400 13px / 18px var(--nx-body-font);
+  color: var(--muted);
+}
+.nx-output-balance strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+.nx-output-percent {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 2px 12px 12px;
+}
+.nx-output-percent button,
+.nx-output-auto {
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: 500 12px / 16px var(--nx-body-font);
+  padding: 5px 8px;
+}
+.nx-output-percent button:disabled {
+  color: var(--subtle);
+}
+.nx-output-percent button:enabled:is(:active, [aria-pressed="true"]),
+.nx-output-auto {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.nx-output-auto {
+  margin-inline-start: 6px;
+  box-shadow: none;
+  padding: 2px 6px;
+}
+.nx-output-sources {
+  min-width: 0;
+}
+.nx-output-sources > .nx-output-line {
+  margin-inline: 12px;
+  padding-inline: 0;
+  border-top: 1px solid var(--line);
+}
+.nx-output-heading {
+  font: 400 16px / 20px var(--nx-body-font);
+}
+.nx-output-edit,
+.nx-output-reset {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px;
+  color: var(--accent-text);
+  font: 500 14px / 18px var(--nx-body-font);
+}
+.nx-output-reset {
+  margin: 6px 8px;
+}
+.nx-output-empty {
+  padding: 10px 12px 14px;
+  color: var(--muted);
+  font: 400 14px / 20px var(--nx-body-font);
+}
+.nx-output-screen .nx-actions {
+  margin: 0;
+}
+.nx-output-screen .nx-primary {
+  min-height: var(--primary-height, 56px);
+}
+.nx-output-screen .nx-balance-freshness[data-fresh="true"] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .nx-output-token:enabled:hover {
+    background: var(--fill);
+  }
+  .nx-output-refresh:enabled:hover,
+  .nx-output-mode:enabled:hover {
+    color: var(--accent-text);
+  }
+  .nx-output-percent button:enabled:hover,
+  .nx-output-edit:enabled:hover,
+  .nx-output-reset:hover {
+    background: var(--accent-tint);
+    color: var(--accent-text);
+  }
+}
+@media (pointer: coarse) {
+  .nx-output-entry input {
+    min-height: 44px;
+    font-size: max(16px, 1em);
+  }
+  .nx-output-balance {
+    padding-block-start: 4px;
+  }
+  .nx-output-percent button {
+    flex: 1 0 44px;
+  }
+}

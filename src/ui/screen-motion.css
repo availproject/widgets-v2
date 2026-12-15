@@ -1,0 +1,33 @@
+.nx-screen-stage {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.nx-screen-stage[data-moving] {
+  overflow: clip;
+  border-radius: max(0px, calc(var(--nx-radius, 30px) - 6px));
+}
+.nx-screen-live,
+.nx-screen-leaving {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.nx-screen-stage .nx-panel {
+  animation: none;
+}
+.nx-screen-leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+.nx-screen-live:focus,
+.nx-screen-live h2[tabindex="-1"]:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-screen-leaving {
+    display: none;
+  }
+}

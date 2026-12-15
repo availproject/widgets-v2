@@ -1,0 +1,19 @@
+.nx-progress-art {
+  width: 100%;
+  height: 167px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--band);
+}
+.nx-progress-art::before {
+  display: block;
+  content: "";
+  height: 100%;
+  background: var(--accent);
+  mask: var(--grid-art) center / cover no-repeat;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-progress-art::before {
+    mask-image: var(--grid-still);
+  }
+}

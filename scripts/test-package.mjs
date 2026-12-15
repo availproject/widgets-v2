@@ -34,7 +34,7 @@ try {
   ]);
   // Reuse just the dependency roots consumers receive, without a second network install.
   const required = { ...manifest.dependencies, ...manifest.peerDependencies };
-  for (const name of Object.keys(required)) {
+  for (const name of [...Object.keys(required), "@types/react", "@types/react-dom"]) {
     const entry = join(modules, name);
     await mkdir(dirname(entry), { recursive: true });
     await symlink(resolve("node_modules", name), entry, "dir");
@@ -47,6 +47,70 @@ renderToString(createElement(NexusWidget));`;
   const consumer = join(fixture, "consumer.mjs");
   await writeFile(consumer, publicImport);
   execFileSync(process.execPath, [consumer], { stdio: "inherit" });
+
+  const typedConsumer = join(fixture, "consumer.mts");
+  await writeFile(
+    typedConsumer,
+    `import { createElement } from "react";
+import { NexusProvider, NexusWidget, useNexus, type HostWallet, type WidgetConfig, type NexusWidgetDepositConfig } from "@avail-project/widgets";
+
+const account = "0x1234567890123456789012345678901234567890";
+const config: WidgetConfig = {
+  route: "exactOut",
+  appearance: { theme: "dark" },
+  diagnostics: "warnings",
+  destination: {
+    chainId: 8453, token: account, recipient: account, creditsBeneficiary: true,
+    call: (amount, beneficiary) => ({ to: beneficiary, data: "0x", value: amount }),
+  },
+};
+const provider: HostWallet = { request: async () => [] };
+createElement(NexusProvider, { provider, children: createElement(NexusWidget, { config }) });
+
+const documented = {
+  mode: "deposit",
+  destination: { chain: 8453, tokens: [{ address: account, symbol: "USDC", decimals: 6 }] },
+  depositAddress: account,
+  executeDeposit: (_symbol, tokenAddress, amount, _chain, _user) => ({
+    to: account, data: "0x1234", gas: 100000n,
+    tokenApproval: { toTokenAddress: tokenAddress, amount, spender: account },
+  }),
+  prefill: { amount: "10" }, validation: { minAmount: "1", maxAmount: "100" },
+  appearance: { appName: "Vault", heading: "Deposit", mode: "system" },
+  onConnect: async () => {},
+} satisfies NexusWidgetDepositConfig;
+
+function HostWidget() {
+  const { handleInit, handleDisconnect } = useNexus();
+  return createElement(NexusWidget, {
+    config: documented, connectedAddress: account, embed: false, defaultOpen: true,
+    onConnectClick: () => handleInit(provider), onClose: handleDisconnect,
+  });
+}
+createElement(NexusProvider, {
+  config: { network: "mainnet", apiBaseUrl: "https://middleware.example", identity: { clientId: "consumer" }, observability: { disableLogging: true } },
+  children: createElement(HostWidget),
+});
+`,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      resolve("node_modules/typescript/bin/tsc"),
+      "--noEmit",
+      "--strict",
+      "--target",
+      "ES2022",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--types",
+      "react,react-dom",
+      typedConsumer,
+    ],
+    { cwd: fixture, stdio: "inherit" },
+  );
 } finally {
   await rm(fixture, { recursive: true, force: true });
 }

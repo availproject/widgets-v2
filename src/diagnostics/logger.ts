@@ -1,19 +1,11 @@
 /// <reference types="vite/client" />
 import log from "loglevel";
+import type { WidgetAction } from "./actions.js";
 
 export type WidgetDiagnostics = "off" | "errors" | "warnings";
 export type WidgetLogLevel = "debug" | "info" | "warn" | "error";
 
-export type WidgetLogEvent =
-  | "widget.opened"
-  | "wallet.connected"
-  | "wallet.disconnected"
-  | "wallet.rejected"
-  | "quote.requested"
-  | "quote.expired"
-  | "intent.submitted"
-  | "deposit.confirmed"
-  | "request.failed";
+export type WidgetLogEvent = WidgetAction | "request.failed";
 
 const priority = { debug: 0, info: 1, warn: 2, error: 3, silent: 4 } as const;
 const channel = log.getLogger(Symbol("avail.widgets"));
